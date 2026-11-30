@@ -20,7 +20,7 @@ const MONTOS_PERMITIDOS = new Set(donarContent.amountOptions.map((option) => opt
 const DURACIONES_PERMITIDAS = new Set(donarContent.durationOptions.map((option) => option.months));
 
 function siteUrl(request: Request) {
-  // En Vercel siempre hay un host confiable en el header; en local cae al origin.
+  // En producción se usa siempre NEXT_PUBLIC_SITE_URL; en local cae al origin.
   const configured = process.env.NEXT_PUBLIC_SITE_URL;
   if (configured) return configured.replace(/\/$/, "");
   return new URL(request.url).origin;

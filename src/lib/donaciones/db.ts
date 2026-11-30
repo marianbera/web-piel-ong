@@ -1,15 +1,15 @@
-import { neon } from "@neondatabase/serverless";
+import { Pool } from "pg";
 
 /**
- * Registro de donaciones, en Neon Postgres.
+ * Registro de donaciones, en Azure Database for PostgreSQL.
  *
  * ¿Por qué una base y no un JSON en Blob como el resto del contenido del panel?
  * Porque acá se guarda plata. Si dos webhooks de Mercado Pago llegan al mismo
  * tiempo, un ciclo "leer JSON → agregar → escribir JSON" pierde uno de los dos
  * registros. Un INSERT es atómico y no tiene ese problema.
  *
- * La conexión sale de `DATABASE_URL` (o `POSTGRES_URL`), que Vercel inyecta sola
- * al conectar la base Neon desde la pestaña Storage del proyecto.
+ * La conexión sale de `DATABASE_URL`, cargada en las variables del App Service
+ * (ver HANDOFF.md). Cualquier Postgres sirve: el driver es `pg`, el estándar.
  *
  * Dos tablas:
  * - `donaciones`: cada movimiento de plata. Un aporte único es una fila; un
@@ -62,25 +62,63 @@ export interface Suscripcion {
 }
 
 function connectionString() {
-  return process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
+  return process.env.DATABASE_URL;
 }
 
 export function isDonationsDbConfigured() {
   return Boolean(connectionString());
 }
 
-function client() {
+/** Fila genérica: las consultas tipan su resultado donde lo usan. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Fila = Record<string, any>;
+type Sql = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<Fila[]>;
+
+/**
+ * Un solo pool por proceso. En desarrollo, el hot reload re-evalúa el módulo:
+ * guardarlo en `globalThis` evita abrir un pool nuevo en cada cambio.
+ */
+const globalPool = globalThis as unknown as { __pielDonacionesPool?: Pool };
+
+function pool() {
   const url = connectionString();
   if (!url) {
     throw new Error(
-      "Falta la base de datos de donaciones. En Vercel: pestaña Storage → crear una base Neon Postgres y conectarla a este proyecto."
+      "Falta la base de datos de donaciones: cargar DATABASE_URL en las variables del App Service."
     );
   }
-  return neon(url);
+  if (!globalPool.__pielDonacionesPool) {
+    const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
+    globalPool.__pielDonacionesPool = new Pool({
+      connectionString: url,
+      // Azure exige TLS. Un Postgres local de desarrollo, no.
+      ssl: local ? undefined : { rejectUnauthorized: true },
+      max: 5,
+      idleTimeoutMillis: 30_000,
+    });
+  }
+  return globalPool.__pielDonacionesPool;
 }
 
 /**
- * Crea la tabla si no existe. Se ejecuta una sola vez por instancia de función:
+ * Consultas con template string, como el driver de Neon que se usaba antes:
+ * cada `${valor}` viaja como parámetro ($1, $2…), nunca pegado al SQL, así que
+ * no hay inyección posible.
+ */
+function client(): Sql {
+  const db = pool();
+  return async (strings, ...values) => {
+    const text = strings.reduce(
+      (acc, part, i) => acc + part + (i < values.length ? `$${i + 1}` : ""),
+      ""
+    );
+    const result = await db.query(text, values);
+    return result.rows;
+  };
+}
+
+/**
+ * Crea la tabla si no existe. Se ejecuta una sola vez por proceso del servidor:
  * así no hace falta un paso de migración manual al desplegar.
  */
 let schemaReady: Promise<void> | null = null;
@@ -399,7 +437,7 @@ export async function listarSuscripciones(limite = 200): Promise<Suscripcion[]> 
   const filas = await sql`
     SELECT * FROM suscripciones ORDER BY creado_en DESC LIMIT ${limite}
   `;
-  return filas as Suscripcion[];
+  return filas as unknown as Suscripcion[];
 }
 
 /** Listado para la tabla del panel, de la más nueva a la más vieja. */
@@ -409,5 +447,5 @@ export async function listarDonaciones(limite = 200): Promise<Donacion[]> {
   const filas = await sql`
     SELECT * FROM donaciones ORDER BY creado_en DESC LIMIT ${limite}
   `;
-  return filas as Donacion[];
+  return filas as unknown as Donacion[];
 }

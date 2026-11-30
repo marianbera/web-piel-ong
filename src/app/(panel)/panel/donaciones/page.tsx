@@ -58,9 +58,9 @@ export default async function PanelDonacionesPage() {
       <>
         <h1 className="text-3xl font-bold text-piel-navy">Donaciones</h1>
         <Aviso titulo="Falta conectar la base de datos">
-          En Vercel: pestaña <strong>Storage</strong> → <em>Create Database</em> →{" "}
-          <strong>Neon Postgres</strong> → conectar a este proyecto. Después hay que
-          redeployar. El detalle está en <code>MERCADOPAGO-PIEL.md</code>.
+          Falta cargar <code>DATABASE_URL</code> en las variables del App Service de Azure
+          (Configuración → Variables de entorno) y reiniciar la app. El detalle está en{" "}
+          <code>HANDOFF.md</code>.
         </Aviso>
       </>
     );
@@ -86,7 +86,8 @@ export default async function PanelDonacionesPage() {
     ]);
   } catch (caught) {
     console.error("[panel] error leyendo donaciones", caught);
-    error = "No se pudo leer la base de datos. Revisá la conexión en Vercel → Storage.";
+    error =
+      "No se pudo leer la base de datos. Revisá DATABASE_URL en el App Service y que el firewall de la base permita la conexión desde Azure.";
   }
 
   const tarjetas = [

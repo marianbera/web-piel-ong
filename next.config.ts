@@ -1,6 +1,13 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  /**
+   * Azure App Service: `next build` deja en `.next/standalone` un servidor con
+   * solo las dependencias que usa. El workflow de despliegue le copia `public/`
+   * y `.next/static/` y lo arranca con `node server.js` (ver HANDOFF.md).
+   */
+  output: "standalone",
+
   images: {
     remotePatterns: [
       {
@@ -18,9 +25,9 @@ const nextConfig: NextConfig = {
         pathname: "/vi/**",
       },
       {
-        // Imágenes subidas desde el panel a Vercel Blob.
+        // Imágenes subidas desde el panel a Azure Blob Storage.
         protocol: "https",
-        hostname: "**.public.blob.vercel-storage.com",
+        hostname: "**.blob.core.windows.net",
       },
     ],
   },

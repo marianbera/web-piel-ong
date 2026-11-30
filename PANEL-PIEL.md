@@ -12,7 +12,7 @@ no aparece en el menú ni en el footer, y está bloqueada en `robots.txt` para q
 indexe Google. Hay que escribirla a mano:
 
 ```
-https://web-piel.vercel.app/panel
+https://asociacion-piel.org.ar/panel
 ```
 
 Pide usuario y contraseña. La sesión dura **8 horas** y después hay que volver a entrar.
@@ -21,36 +21,22 @@ Pide usuario y contraseña. La sesión dura **8 horas** y después hay que volve
 
 ## ⚙️ Puesta en marcha (una sola vez)
 
-> ⚠️ **El sitio se migra de Vercel a Azure App Service** y no se configura nada en Vercel.
-> Los pasos de abajo describen la puesta en marcha original. Para Azure —dónde guarda el
-> panel su contenido y cómo se cargan las variables— ver **`HANDOFF.md`** (secciones 3 y 6).
+El sitio corre en **Azure App Service**. Todo lo que se guarda desde el panel —textos e
+imágenes— vive en **Azure Blob Storage**, porque el disco del servidor se borra en cada
+despliegue. El paso a paso para crear el almacenamiento y cargar las variables está en
+**`HANDOFF.md`** (secciones 3 y 4).
 
-### 1. Crear el Blob Store
-
-El sitio corre en Vercel, que tiene **filesystem de solo lectura**: nada que se guarde en
-disco sobrevive al siguiente despliegue. Por eso el contenido del panel —textos e
-imágenes— vive en **Vercel Blob**.
-
-1. En el dashboard de Vercel, proyecto **web-piel** → pestaña **Storage**.
-2. **Create Database** → **Blob** → conectarlo a este proyecto.
-3. Listo. Vercel inyecta sola la variable `BLOB_READ_WRITE_TOKEN`; no hay que escribirla.
-4. **Redeploy** del proyecto para que la variable llegue al build.
-
-> Blob está incluido en el plan Hobby. Para lo que usa este sitio (JSONs chicos y unas
-> decenas de fotos) el consumo es mínimo.
-
-### 2. Definir usuario y contraseña
-
-En Vercel → proyecto → **Settings → Environment Variables**, agregar tres variables para
-**Production** (y Preview, si querés probar ahí):
+Variables del panel, en **App Service → Configuración → Variables de entorno**:
 
 | Variable | Valor |
 |---|---|
+| `AZURE_STORAGE_CONNECTION_STRING` | cadena de conexión del Storage Account |
+| `AZURE_STORAGE_CONTAINER` | `panel` (opcional: es el valor por defecto) |
 | `ADMIN_USER` | el usuario que quieras, por ejemplo `piel` |
 | `ADMIN_PASSWORD` | una contraseña larga |
 | `ADMIN_SESSION_SECRET` | cadena aleatoria de 16+ caracteres — generala con `openssl rand -base64 32` |
 
-Después **Redeploy**.
+Al aplicar los cambios, el App Service se reinicia solo.
 
 > Cambiar `ADMIN_SESSION_SECRET` cierra todas las sesiones abiertas. Es la forma de
 > "echar" a alguien que tuvo acceso.
@@ -60,7 +46,7 @@ Después **Redeploy**.
 El sitio **funciona igual**: cada sección muestra el contenido que ya está en el código
 (los 22 profesionales, los premios, las obras sociales, las notas y videos de prensa y
 los logos de colaboradores del sitio actual). El panel abre y se puede
-navegar, pero al intentar guardar avisa que falta crear el Blob Store.
+navegar, pero al intentar guardar avisa que falta configurar el almacenamiento.
 
 ---
 
@@ -105,12 +91,12 @@ Se suben desde el mismo panel, con el botón de cada ficha.
 
 ## Backup
 
-Todo el contenido cargado desde el panel está en el Blob Store, en la carpeta
-`contenido/` (los JSON) e `imagenes/` (las fotos). Se puede descargar desde la pestaña
-**Storage** del proyecto en Vercel.
+Todo el contenido cargado desde el panel está en el Storage Account, contenedor `panel`:
+carpeta `contenido/` (los JSON) e `imagenes/` (las fotos). Se puede descargar desde el
+portal de Azure (Storage Account → Contenedores → `panel`) o con Azure Storage Explorer.
 
-## Si en el futuro el sitio se muda de Vercel
+## Si en el futuro cambia el almacenamiento
 
-Hay que reemplazar **un solo archivo**: `src/lib/admin/store.ts`, más el handler de
-subida en `src/app/api/panel/upload/route.ts`. Todo el resto —el panel, las páginas
-públicas, los tipos— lee y escribe a través de ese módulo y no se entera del cambio.
+Hay que reemplazar `src/lib/admin/azureBlob.ts` / `store.ts` y el handler de subida en
+`src/app/api/panel/upload/route.ts`. Todo el resto —el panel, las páginas públicas, los
+tipos— lee y escribe a través de ese módulo y no se entera del cambio.
