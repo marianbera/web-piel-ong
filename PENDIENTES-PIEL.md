@@ -124,7 +124,7 @@ no tiene archivo, la tarjeta muestra el nombre.
 
 ## 6. Contacto, pagos y links
 
-- **WhatsApp institucional:** `site.ts` tiene el placeholder `+54 9 11 0000-0000`. **Todos los CTA "por WhatsApp" dependen de esto.** Confirmar el número.
+- ~~WhatsApp institucional~~ → resuelto (30/11/2026): `+54 9 11 5992-2414`, en `site.ts`.
 - **Mercado Pago — integración escrita, falta la infraestructura.** Modelo pedido por PIEL
   (nov. 2026): **todo mensual, con montos fijos** ($3.000 / $6.000 / $12.000, sin "otro
   monto") y **duración** (6 meses, 12 meses o sin fecha de fin). Registro de todo en
@@ -145,7 +145,7 @@ no tiene archivo, la tarjeta muestra el nombre.
   - Mientras tanto la página de Donar no muestra el formulario: avisa que falta habilitarlo.
   - El aporte mensual pide que la persona **ingrese con su cuenta de Mercado Pago**
     (requisito de MP). El formulario lo avisa.
-  - El botón **"Donar online"** de `sections/DonateBand` sigue detrás de `ONLINE_PAYMENTS_ENABLED`.
+  - El botón **"Donar online"** de Sé parte aparece solo cuando Mercado Pago está conectado.
   - **A resolver con PIEL:** comisiones de MP (hay condiciones para ONGs), comprobantes
     fiscales de donación y política de privacidad (se guardan nombre y email de donantes).
 - **Meta Pixel (instalado, ID 1177959361247481):** mide visitas para la pauta. Implica
@@ -153,7 +153,7 @@ no tiene archivo, la tarjeta muestra el nombre.
   sitio de salud infantil, conviene dejar **apagada** la *coincidencia avanzada automática*
   en Events Manager (si no, Meta puede leer el email de los formularios, incluido el de
   Donar) y no crear eventos con datos de pacientes.
-- **Datos bancarios para transferencia (Donar):** faltan **CBU, alias, CUIT y banco**. Cargarlos en `datosBancarios`, en `lib/content/donar.ts`. Mientras estén vacíos, el bloque de transferencia no se muestra.
+- ~~Datos bancarios para transferencia (Donar)~~ → resuelto (30/11/2026): cargados en `datosBancarios` (`lib/content/donar.ts`). El bloque de transferencia ya se muestra.
 - **Baja del aporte mensual:** hoy el formulario dice que se da de baja desde la cuenta de
   Mercado Pago (es cierto y funciona sin nada más). Falta definir si además se ofrece un
   correo: cargarlo en `bajaAporteMensualEmail` (mismo archivo) y el aviso lo suma.

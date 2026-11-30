@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { write } from "@/lib/admin/store";
 import { COLLECTIONS, type CollectionName } from "@/lib/admin/types";
+import { validateCollection } from "@/lib/admin/validate";
 
 /** Páginas públicas que hay que refrescar cuando cambia cada colección. */
 const AFFECTED_PATHS: Record<CollectionName, string[]> = {
+  hero: ["/"],
   equipo: ["/quienes-somos/equipo"],
   prensa: ["/quienes-somos/prensa"],
   historias: ["/historias"],
@@ -22,6 +24,12 @@ export async function POST(request: Request) {
   }
   if (!Array.isArray(body.data)) {
     return NextResponse.json({ error: "Los datos tienen que ser una lista." }, { status: 400 });
+  }
+
+  // Las mismas reglas que muestra el formulario: acá se garantizan.
+  const problems = validateCollection(collection, body.data);
+  if (problems.length > 0) {
+    return NextResponse.json({ error: problems[0].message }, { status: 400 });
   }
 
   try {

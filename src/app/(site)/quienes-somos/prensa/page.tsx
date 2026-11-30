@@ -4,12 +4,15 @@ import Link from "next/link";
 import PageHeader from "@/components/ui/PageHeader";
 import PageBody from "@/components/ui/PageBody";
 import EmptyState from "@/components/ui/EmptyState";
+import BrandPanel from "@/components/ui/BrandPanel";
 import Card from "@/components/ui/Card";
+import { NewspaperIcon } from "@/components/ui/icons";
 import Reveal from "@/components/ui/Reveal";
 import RichText from "@/components/ui/RichText";
 import { prensaContent } from "@/lib/content/quienes-somos";
 import { getPressItems } from "@/lib/admin/store";
 import type { AdminPressItem } from "@/lib/admin/types";
+import { pressCover } from "@/lib/youtube";
 
 export const metadata: Metadata = {
   title: "Prensa",
@@ -19,25 +22,14 @@ export const metadata: Metadata = {
 // Las notas y videos se cargan desde /panel.
 export const dynamic = "force-dynamic";
 
-/** ID de un video de YouTube a partir de su link, para mostrar la miniatura. */
-function youtubeId(href: string) {
-  try {
-    const url = new URL(href);
-    if (url.hostname === "youtu.be") return url.pathname.slice(1) || null;
-    if (url.hostname.endsWith("youtube.com")) {
-      return url.searchParams.get("v") ?? url.pathname.match(/^\/(?:embed|shorts)\/([\w-]+)/)?.[1] ?? null;
-    }
-  } catch {
-    // Link mal cargado desde el panel: la card se muestra igual, sin miniatura.
-  }
-  return null;
-}
-
 export default async function PrensaPage() {
   const { header, intro } = prensaContent;
   const items = await getPressItems();
   const videos = items.filter((item) => item.kind === "video");
   const notas = items.filter((item) => item.kind !== "video");
+  // Si alguna nota tiene portada, todas llevan una (las que no, el panel de marca):
+  // con unas sí y otras no, la grilla quedaba despareja.
+  const notasConPortada = notas.some((item) => item.image);
 
   return (
     <>
@@ -89,7 +81,12 @@ export default async function PrensaPage() {
                 <h2 className="text-2xl font-bold text-piel-navy sm:text-3xl">Notas</h2>
                 <ul className="mt-6 grid gap-4 sm:grid-cols-2">
                   {notas.map((item, index) => (
-                    <PressCard key={item.id} item={item} delay={(index % 2) * 80} />
+                    <PressCard
+                      key={item.id}
+                      item={item}
+                      delay={(index % 2) * 80}
+                      placeholder={notasConPortada}
+                    />
                   ))}
                 </ul>
               </section>
@@ -101,8 +98,18 @@ export default async function PrensaPage() {
   );
 }
 
-function PressCard({ item, delay }: { item: AdminPressItem; delay: number }) {
-  const videoId = item.kind === "video" ? youtubeId(item.href) : null;
+function PressCard({
+  item,
+  delay,
+  placeholder = false,
+}: {
+  item: AdminPressItem;
+  delay: number;
+  /** Sin imagen, muestra el panel de marca en su lugar. */
+  placeholder?: boolean;
+}) {
+  const isVideo = item.kind === "video";
+  const cover = pressCover(item);
 
   return (
     <li className="flex">
@@ -115,29 +122,37 @@ function PressCard({ item, delay }: { item: AdminPressItem; delay: number }) {
           hoverable
           className="flex h-full w-full flex-col"
         >
-          {videoId && (
+          {cover ? (
             <div className="relative mb-4 aspect-video w-full overflow-hidden rounded-2xl bg-piel-navy">
               <Image
-                src={`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`}
+                src={cover}
                 alt=""
                 fill
-                sizes="(min-width: 1024px) 24rem, (min-width: 640px) 45vw, 90vw"
+                sizes="(min-width: 1024px) 36rem, (min-width: 640px) 45vw, 90vw"
                 className="object-cover"
               />
-              <span
-                aria-hidden
-                className="absolute inset-0 flex items-center justify-center bg-piel-navy/20"
-              >
-                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/90 text-piel-navy shadow-lg">
-                  <svg viewBox="0 0 24 24" fill="currentColor" className="ml-1 h-6 w-6">
-                    <path d="M8 5v14l11-7z" />
-                  </svg>
+              {isVideo && (
+                <span
+                  aria-hidden
+                  className="absolute inset-0 flex items-center justify-center bg-piel-navy/20"
+                >
+                  <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/90 text-piel-navy shadow-lg">
+                    <svg viewBox="0 0 24 24" fill="currentColor" className="ml-1 h-6 w-6">
+                      <path d="M8 5v14l11-7z" />
+                    </svg>
+                  </span>
                 </span>
-              </span>
+              )}
             </div>
+          ) : (
+            placeholder && (
+              <div className="relative mb-4 aspect-video w-full overflow-hidden rounded-2xl">
+                <BrandPanel fill icon={NewspaperIcon} />
+              </div>
+            )
           )}
           <span className="flex flex-wrap items-center gap-2 text-sm text-piel-text/70">
-            {item.kind === "video" && (
+            {isVideo && (
               <span className="rounded-full bg-piel-burgundy px-2.5 py-0.5 text-[0.68rem] font-semibold uppercase tracking-wide text-white">
                 Video
               </span>

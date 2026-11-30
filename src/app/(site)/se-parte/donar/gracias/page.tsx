@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import PageHeader from "@/components/ui/PageHeader";
 import PageBody from "@/components/ui/PageBody";
 import Card from "@/components/ui/Card";
@@ -81,11 +82,11 @@ export default async function GraciasPage({
 }) {
   const { estado, modalidad, preapproval_id } = await searchParams;
   const mensual = modalidad === "mensual";
-  const clave: Estado = mensual
-    ? await estadoMensual(preapproval_id)
-    : estado === "pendiente" || estado === "rechazada"
-      ? estado
-      : "aprobada";
+  // Sin datos de Mercado Pago (alguien entró escribiendo la dirección) no hay nada que
+  // agradecer todavía: decir "tu donación se acreditó" sería falso.
+  if (!mensual && !(estado && Object.hasOwn(RESULTADOS, estado))) redirect("/se-parte/donar");
+
+  const clave: Estado = mensual ? await estadoMensual(preapproval_id) : (estado as Estado);
   const resultado = (mensual ? RESULTADOS_MENSUAL : RESULTADOS)[clave];
 
   return (
@@ -104,7 +105,8 @@ export default async function GraciasPage({
               >
                 Volver al inicio
               </Link>
-              {clave === "rechazada" && (
+              {/* Un aporte mensual "en proceso" también puede ser uno que no se llegó a autorizar. */}
+              {(clave === "rechazada" || (mensual && clave === "pendiente")) && (
                 <Link
                   href="/se-parte/donar"
                   className="rounded-full border-2 border-piel-navy px-7 py-3 text-sm font-semibold text-piel-navy transition hover:bg-piel-navy hover:text-white"

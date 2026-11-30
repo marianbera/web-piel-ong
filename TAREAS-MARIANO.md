@@ -27,37 +27,42 @@ Objetivo: que los administradores de PIEL cambien estas secciones sin pasar por 
 
 Hoy está fijo en `heroSlides`, en `src/lib/content/home.ts`.
 
-- [ ] Nueva colección `hero` en `src/lib/admin/types.ts` (`COLLECTIONS`) y en `store.ts`,
+- [x] Nueva colección `hero` en `src/lib/admin/types.ts` (`COLLECTIONS`) y en `store.ts`,
       con `heroSlides` como semilla.
-- [ ] Campos por slide: foto (subida con el uploader existente), texto alternativo,
+- [x] Campos por slide: foto (subida con el uploader existente), texto alternativo,
       encuadre (`position`), alineación, título, subtítulo, texto y link del botón.
-- [ ] Página `/panel/hero` con el mismo patrón que las otras secciones.
-- [ ] La home lee el hero desde el store. Si una página lee del store, tiene que ser
+- [x] Página `/panel/hero` con el mismo patrón que las otras secciones.
+- [x] La home lee el hero desde el store. Si una página lee del store, tiene que ser
       dinámica (`export const dynamic = "force-dynamic"`), como las demás.
 
 ### 1.2. Diapositivas del hero (nuevo)
 
-- [ ] Desde el panel: **agregar, quitar y reordenar** slides, no solo editar las dos que
+- [x] Desde el panel: **agregar, quitar y reordenar** slides, no solo editar las dos que
       hay.
-- [ ] Validar que siempre quede al menos una slide, y que cada una tenga foto y título.
-- [ ] Revisar que `Hero.tsx` se vea bien con 1 slide y con 4 o más.
+- [x] Validar que siempre quede al menos una slide, y que cada una tenga foto y título.
+- [x] Revisar que `Hero.tsx` se vea bien con 1 slide y con 4 o más. (Probado con 1, 2 y 6,
+      de 320 a 1440 px. Se corrigió: las flechas pisaban el texto en celular y los textos
+      largos se cortaban.)
 
 ### 1.3. Prensa (revisar lo que ya existe)
 
 Ya se edita desde `/panel/prensa`: título, medio, fecha, link y tipo (nota o video).
 
-- [ ] Sumar **imagen de portada** opcional por nota (hoy los videos usan la miniatura de
+- [x] Sumar **imagen de portada** opcional por nota (hoy los videos usan la miniatura de
       YouTube y las notas no tienen imagen).
 - [ ] Probar alta, edición, orden y baja contra Azure Blob, una vez creado el Storage.
+      (Probado contra Azurite, el emulador; falta el Storage real.)
 
 ### 1.4. Fotos de los médicos (revisar lo que ya existe)
 
 Ya se sube desde `/panel` → Equipo médico.
 
 - [ ] Probar la subida contra Azure Blob: que la foto se vea en `/quienes-somos/equipo`.
-- [ ] Faltan 9 retratos (lista en `PENDIENTES-PIEL.md`, sección 4): que PIEL los pueda
-      cargar sola, sin ayuda.
-- [ ] Actualizar `PANEL-PIEL.md` con las secciones nuevas (hero y diapositivas).
+      (Probado contra Azurite; falta el Storage real.)
+- [x] Faltan 9 retratos (lista en `PENDIENTES-PIEL.md`, sección 4): que PIEL los pueda
+      cargar sola, sin ayuda. (El panel lista a quién le falta la foto, y achica y limpia
+      la imagen solo. Los 9 retratos los tiene que cargar PIEL.)
+- [x] Actualizar `PANEL-PIEL.md` con las secciones nuevas (hero y diapositivas).
 
 ---
 
@@ -66,12 +71,12 @@ Ya se sube desde `/panel` → Equipo médico.
 La lógica del servidor está completa (checkout, suscripciones y webhook). Falta cerrar el
 front y probarlo de punta a punta.
 
-- [ ] Terminar el front de `/se-parte/donar` (`DonationForm.tsx` y `AmountSelector.tsx`):
+- [x] Terminar el front de `/se-parte/donar` (`DonationForm.tsx` y `AmountSelector.tsx`):
       estados de carga y error, mensajes claros y la vuelta desde MP en
       `/se-parte/donar/gracias`.
-- [ ] Activar el botón **"Donar online"** del hub Sé parte: `ONLINE_PAYMENTS_ENABLED` en
-      `src/components/sections/DonateBand.tsx`.
-- [ ] **Agregar el alias** (y CBU, CUIT y banco) en `datosBancarios`, en
+- [x] Activar el botón **"Donar online"** del hub Sé parte. (Ya no hay interruptor: aparece
+      solo cuando está `MP_ACCESS_TOKEN`.)
+- [x] **Agregar el alias** (y CBU, CUIT y banco; ya tienen botón "Copiar") en `datosBancarios`, en
       `src/lib/content/donar.ts`. Mientras estén vacíos, el bloque de transferencia no se
       muestra. Los datos los tiene que pasar PIEL (están en la checklist).
 - [ ] Ajustar montos, duraciones y donación única cuando PIEL responda

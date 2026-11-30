@@ -417,7 +417,7 @@ Las empresas pueden convertirse en aliadas estratégicas para ampliar el alcance
 2. **Años de experiencia:** los docs dicen "más de 35 años"; el código actual dice "37 años". Usar **35** (docs) y marcar TODO "actualizar a 2026".
 3. **Nombre del fundador:** "Roberto Bennun" vs "Ricardo D. Bennun" vs "Bennun Ricardo". Confirmar.
 4. **Cantidad de especialidades:** diagrama dice 14, doc lista 11. Confirmar el set final.
-5. **WhatsApp institucional:** `site.ts` tiene placeholder `+54 9 11 0000-0000`. Todos los CTA "por WhatsApp" dependen de esto. Confirmar número.
+5. ~~WhatsApp institucional~~ → resuelto (30/11/2026): `+54 9 11 5992-2414`.
 6. **Contenido faltante:** Prensa, Investigación y academia (Cátedra UBA), Info para médicos, perfiles de cirujanos principales, PDFs de Guías, logos de colaboradores/empresas, nota "porqué del nombre". Todo con `EmptyState` + TODO.
 7. **Links de pago Mercado Pago** (individual/apadrinamiento/empresa) y **link externo de Historias** (`/web/historias/`): pendientes en `.env`.
 

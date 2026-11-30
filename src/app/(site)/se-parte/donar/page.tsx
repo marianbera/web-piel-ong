@@ -8,6 +8,7 @@ import TextImageSplit from "@/components/sections/TextImageSplit";
 import SectionHeading from "@/components/ui/SectionHeading";
 import Reveal from "@/components/ui/Reveal";
 import RichText from "@/components/ui/RichText";
+import CopyButton from "@/components/ui/CopyButton";
 import {
   bajaAporteMensualEmail,
   datosBancarios,
@@ -30,11 +31,12 @@ export default function DonarPage() {
 
   // Solo se muestran los datos bancarios que ya estén cargados.
   const bankRows = [
+    { label: "Alias", value: datosBancarios.alias, copy: true },
+    { label: "CBU", value: datosBancarios.cbu, copy: true },
     { label: "Titular", value: datosBancarios.titular },
+    { label: "CUIT", value: datosBancarios.cuit, copy: true },
     { label: "Banco", value: datosBancarios.banco },
-    { label: "CBU", value: datosBancarios.cbu },
-    { label: "Alias", value: datosBancarios.alias },
-    { label: "CUIT", value: datosBancarios.cuit },
+    { label: "Cuenta", value: datosBancarios.cuenta },
   ].filter((row) => row.value);
 
   return (
@@ -72,8 +74,9 @@ export default function DonarPage() {
                 Estamos terminando de habilitar la donación online.
               </p>
               <p className="mt-3 text-piel-text/75">
-                Mientras tanto podés colaborar por transferencia bancaria, o escribirnos y
-                te ayudamos a hacerlo.
+                {bankRows.length > 1
+                  ? "Mientras tanto podés colaborar por transferencia bancaria, o escribirnos y te ayudamos a hacerlo."
+                  : "Mientras tanto, escribinos y te contamos cómo colaborar."}
               </p>
               <Link
                 href="/contacto"
@@ -89,8 +92,7 @@ export default function DonarPage() {
         )}
       </PageBody>
 
-      {/* Transferencia bancaria. TODO(PIEL): faltan CBU, alias y CUIT reales.
-          Mientras no estén cargados en `datosBancarios`, este bloque no aparece. */}
+      {/* Transferencia bancaria. Sin datos en `datosBancarios`, el bloque no aparece. */}
       {bankRows.length > 1 && (
         <PageBody tone="offwhite" intensity="subtle">
           <SectionHeading eyebrow="Otra forma de colaborar" title="Transferencia bancaria" />
@@ -102,7 +104,10 @@ export default function DonarPage() {
                     <dt className="text-xs font-semibold uppercase tracking-wide text-piel-burgundy">
                       {row.label}
                     </dt>
-                    <dd className="mt-1 font-semibold text-piel-navy">{row.value}</dd>
+                    <dd className="mt-1 flex flex-wrap items-center gap-3 font-semibold text-piel-navy">
+                      <span className="[overflow-wrap:anywhere]">{row.value}</span>
+                      {row.copy && <CopyButton value={row.value} label={row.label} />}
+                    </dd>
                   </div>
                 ))}
               </dl>

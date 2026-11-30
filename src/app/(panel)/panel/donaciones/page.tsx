@@ -12,6 +12,10 @@ import {
 } from "@/lib/donaciones/db";
 import { isMercadoPagoConfigured } from "@/lib/donaciones/mercadopago";
 import ExportarCsv from "@/components/panel/ExportarCsv";
+import { EmptyList } from "@/components/panel/fields";
+import { Notice } from "@/components/panel/Notice";
+import PanelHeader from "@/components/panel/PanelHeader";
+import { DONATIONS_SECTION } from "@/lib/admin/sections";
 
 export const dynamic = "force-dynamic";
 
@@ -29,39 +33,41 @@ const fecha = new Intl.DateTimeFormat("es-AR", {
   minute: "2-digit",
 });
 
+/** Colores de estado, todos de la paleta: azul = bien, crema = en espera, burdeos = problema. */
+const BIEN = "bg-piel-blue/12 text-piel-blue";
+const ESPERA = "bg-piel-cream text-piel-ink/80";
+const PROBLEMA = "bg-piel-burgundy/10 text-piel-burgundy";
+const NEUTRO = "bg-piel-navy/8 text-piel-navy/70";
+
 const ESTADO_ESTILO: Record<EstadoDonacion, string> = {
-  aprobada: "bg-green-100 text-green-800",
-  pendiente: "bg-amber-100 text-amber-800",
-  rechazada: "bg-red-100 text-red-800",
-  devuelta: "bg-slate-200 text-slate-700",
+  aprobada: BIEN,
+  pendiente: ESPERA,
+  rechazada: PROBLEMA,
+  devuelta: NEUTRO,
 };
 
 const SUSCRIPCION_ESTILO: Record<EstadoSuscripcion, string> = {
-  activa: "bg-green-100 text-green-800",
-  pendiente: "bg-amber-100 text-amber-800",
-  pausada: "bg-slate-200 text-slate-700",
-  cancelada: "bg-red-100 text-red-800",
+  activa: BIEN,
+  pendiente: ESPERA,
+  pausada: NEUTRO,
+  cancelada: PROBLEMA,
 };
 
-function Aviso({ titulo, children }: { titulo: string; children: React.ReactNode }) {
-  return (
-    <div className="mt-8 rounded-2xl border border-dashed border-piel-navy/20 bg-white p-6">
-      <h2 className="font-semibold text-piel-navy">{titulo}</h2>
-      <div className="mt-2 text-sm text-piel-text/75">{children}</div>
-    </div>
-  );
-}
+const tabla = "mt-5 overflow-x-auto rounded-3xl bg-white px-2 shadow-sm ring-1 ring-piel-navy/5";
+const cabecera =
+  "border-b border-piel-navy/10 text-xs uppercase tracking-wide text-piel-text/60";
+const fila = "border-b border-piel-navy/5 transition last:border-0 hover:bg-piel-blue-soft/10";
 
 export default async function PanelDonacionesPage() {
   if (!isDonationsDbConfigured()) {
     return (
       <>
-        <h1 className="text-3xl font-bold text-piel-navy">Donaciones</h1>
-        <Aviso titulo="Falta conectar la base de datos">
+        <PanelHeader section={DONATIONS_SECTION} />
+        <Notice title="Falta conectar la base de datos">
           Falta cargar <code>DATABASE_URL</code> en las variables del App Service de Azure
           (Configuración → Variables de entorno) y reiniciar la app. El detalle está en{" "}
           <code>HANDOFF.md</code>.
-        </Aviso>
+        </Notice>
       </>
     );
   }
@@ -101,54 +107,67 @@ export default async function PanelDonacionesPage() {
 
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-piel-navy">Donaciones</h1>
-          <p className="mt-2 max-w-2xl text-piel-text/75">
-            Cada donación iniciada desde el sitio queda registrada acá, con el estado que
-            informa Mercado Pago.
-          </p>
-        </div>
-        {donaciones.length > 0 && <ExportarCsv donaciones={donaciones} />}
-      </div>
+      <PanelHeader
+        section={DONATIONS_SECTION}
+        actions={donaciones.length > 0 && <ExportarCsv donaciones={donaciones} />}
+      />
 
       {!isMercadoPagoConfigured() && (
-        <Aviso titulo="Mercado Pago todavía no está habilitado">
+        <Notice title="Mercado Pago todavía no está habilitado">
           Falta cargar <code>MP_ACCESS_TOKEN</code> y <code>MP_WEBHOOK_SECRET</code> en las
-          variables de entorno del proyecto. Mientras tanto, la página de Donar muestra solo
-          la transferencia bancaria.
-        </Aviso>
+          variables de entorno. Mientras tanto, la página de Donar no muestra el formulario.
+        </Notice>
       )}
 
       {error ? (
-        <Aviso titulo="Error de conexión">{error}</Aviso>
+        <Notice title="Error de conexión">{error}</Notice>
       ) : (
         <>
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {tarjetas.map((tarjeta) => (
-              <li key={tarjeta.label} className="rounded-2xl border border-piel-navy/10 bg-white p-5">
-                <p className="text-xs font-semibold uppercase tracking-wide text-piel-burgundy">
+          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {tarjetas.map((tarjeta, index) => (
+              <li
+                key={tarjeta.label}
+                className={`rounded-3xl p-6 shadow-sm ${
+                  index === 0
+                    ? "bg-piel-gradient-navy text-white"
+                    : "bg-white ring-1 ring-piel-navy/5"
+                }`}
+              >
+                <p
+                  className={`text-xs font-semibold uppercase tracking-wide ${
+                    index === 0 ? "text-white/75" : "text-piel-burgundy"
+                  }`}
+                >
                   {tarjeta.label}
                 </p>
-                <p className="mt-2 text-2xl font-bold tabular-nums text-piel-navy">
+                <p
+                  className={`mt-2 text-3xl font-bold tabular-nums ${
+                    index === 0 ? "" : "text-piel-navy"
+                  }`}
+                >
                   {tarjeta.value}
                 </p>
               </li>
             ))}
           </ul>
 
+          <h2 className="mt-12 text-2xl font-bold text-piel-navy">Donaciones y cobros</h2>
+
           {donaciones.length === 0 ? (
-            <Aviso titulo="Todavía no hay donaciones registradas">
-              En cuanto alguien done desde{" "}
-              <Link href="/se-parte/donar" className="font-semibold text-piel-navy underline">
-                la página de Donar
-              </Link>
-              , va a aparecer acá.
-            </Aviso>
+            <div className="mt-5">
+              <EmptyList>
+                Todavía no hay donaciones registradas.
+                  En cuanto alguien done desde{" "}
+                  <Link href="/se-parte/donar" className="font-semibold text-piel-navy underline">
+                    la página de Donar
+                  </Link>
+                  , va a aparecer acá.
+              </EmptyList>
+            </div>
           ) : (
-            <div className="mt-8 overflow-x-auto rounded-2xl border border-piel-navy/10 bg-white">
+            <div className={tabla}>
               <table className="w-full min-w-[52rem] text-left text-sm">
-                <thead className="border-b border-piel-navy/10 text-xs uppercase tracking-wide text-piel-text/60">
+                <thead className={cabecera}>
                   <tr>
                     <th className="px-4 py-3 font-semibold">Fecha</th>
                     <th className="px-4 py-3 font-semibold">Donante</th>
@@ -161,7 +180,7 @@ export default async function PanelDonacionesPage() {
                 </thead>
                 <tbody>
                   {donaciones.map((donacion) => (
-                    <tr key={donacion.id} className="border-b border-piel-navy/5 last:border-0">
+                    <tr key={donacion.id} className={fila}>
                       <td className="whitespace-nowrap px-4 py-3 tabular-nums text-piel-text/70">
                         {fecha.format(new Date(donacion.creado_en))}
                       </td>
@@ -210,13 +229,16 @@ export default async function PanelDonacionesPage() {
           </p>
 
           {suscripciones.length === 0 ? (
-            <Aviso titulo="Todavía no hay aportes mensuales">
-              Cuando alguien done desde la página de Donar, su aporte mensual va a aparecer acá.
-            </Aviso>
+            <div className="mt-5">
+              <EmptyList>
+                Todavía no hay aportes mensuales. Cuando alguien done desde la página de Donar, va a
+                aparecer acá.
+              </EmptyList>
+            </div>
           ) : (
-            <div className="mt-6 overflow-x-auto rounded-2xl border border-piel-navy/10 bg-white">
+            <div className={tabla}>
               <table className="w-full min-w-[54rem] text-left text-sm">
-                <thead className="border-b border-piel-navy/10 text-xs uppercase tracking-wide text-piel-text/60">
+                <thead className={cabecera}>
                   <tr>
                     <th className="px-4 py-3 font-semibold">Alta</th>
                     <th className="px-4 py-3 font-semibold">Donante</th>
@@ -228,7 +250,7 @@ export default async function PanelDonacionesPage() {
                 </thead>
                 <tbody>
                   {suscripciones.map((suscripcion) => (
-                    <tr key={suscripcion.id} className="border-b border-piel-navy/5 last:border-0">
+                    <tr key={suscripcion.id} className={fila}>
                       <td className="whitespace-nowrap px-4 py-3 tabular-nums text-piel-text/70">
                         {fecha.format(new Date(suscripcion.creado_en))}
                       </td>

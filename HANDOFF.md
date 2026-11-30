@@ -16,7 +16,8 @@ Next.js 15.5 (App Router) + TypeScript + Tailwind. Además del sitio público ti
 - **API routes**: contacto, newsletter, donaciones (checkout + webhook de Mercado Pago) y
   el panel.
 - **Panel de administración** en `/panel` (login propio, protegido por `src/middleware.ts`):
-  edita equipo, premios, prensa, logos, coberturas e historias, y muestra las donaciones.
+  edita la portada, equipo, premios, prensa, logos, coberturas e historias, y muestra las
+  donaciones.
 - **Contenido en archivos**: los textos viven en `src/lib/content/*.ts`, no en el JSX.
 
 Documentación del repo:
@@ -298,8 +299,7 @@ grupos (el rol del equipo web solo es Lector ahí):
 
 ## 8. Otros pendientes técnicos
 
-- **Botón "Donar online" del hub Sé parte:** depende de `ONLINE_PAYMENTS_ENABLED = false`
-  en `src/components/sections/DonateBand.tsx`. Ponerlo en `true` cuando MP esté andando.
+- **Botón "Donar online" del hub Sé parte:** aparece solo cuando está `MP_ACCESS_TOKEN`.
 - **Remitente del formulario de contacto:** `web@asociacion-piel.org.ar` en
   `src/app/api/contacto/route.ts`; hay que verificar el dominio en Resend (registros DNS
   que se cargan en la misma zona).
@@ -312,4 +312,4 @@ grupos (el rol del equipo web solo es Lector ahí):
 ### Lado PIEL (no bloquea el deploy)
 
 Detalle en `PENDIENTES-PIEL.md`: donación única sí/no, duraciones, planes PADRINAZGO,
-correo para la baja del aporte mensual, datos bancarios y número de WhatsApp.
+correo para la baja del aporte mensual.

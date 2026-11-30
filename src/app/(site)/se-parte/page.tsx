@@ -9,12 +9,15 @@ export const metadata: Metadata = {
   description: sePartHub.header.subtitle,
 };
 
+// Muestra "Donar online" según si Mercado Pago está conectado: se arma en cada visita.
+export const dynamic = "force-dynamic";
+
 export default function SePartePage() {
   return (
     <>
       <PageHeader {...sePartHub.header} />
       <HubSection intro={sePartHub.intro} sections={sePartHub.sections} />
-      {/* Cierre de conversión + lugar reservado para el pago online. */}
+      {/* Cierre de conversión, con el pago online si está habilitado. */}
       <DonateBand />
     </>
   );

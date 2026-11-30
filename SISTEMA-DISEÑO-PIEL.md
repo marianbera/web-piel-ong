@@ -261,7 +261,7 @@ El flotado de las formas es CSS (`animate-piel-float`). Todo respeta
 | `sections/TeamCarousel` | Carousel de profesionales con auto-scroll, pausa al hover y botón de pausa (WCAG 2.2.2) |
 | `sections/PendingSections` | Estructura anunciada de una página sin contenido todavía — mejor que un `EmptyState` genérico |
 | `sections/ArticleChapter` | Capítulo de una página de recorrido largo (`/labio-leporino`): encabezado + secciones con párrafos, sub-ítems e imágenes |
-| `sections/DonateBand` | Banda de donación (fuente 1.4) + lugar reservado para el pago online |
+| `sections/DonateBand` | Banda de donación (fuente 1.4) + botón de pago online si Mercado Pago está conectado |
 | `layout/SearchDialog` | Buscador del sitio (índice en `lib/search/`) |
 
 ### Ancho de lectura en páginas de artículo
@@ -281,3 +281,23 @@ reservado a cards grandes y destacadas** — las grillas siguen en `rounded-3xl`
 encabezado de sección a mano, revisar si `Card`, `SectionHeading`, `SectionLinkCard`,
 `StepsList`, `NumberedCards`, `EmptyState`, `PageBody`, `ImageSlot` o
 `ComoAccederSection` ya resuelven el caso.
+
+---
+
+## 15. Panel de administración (`/panel`)
+
+Usa la misma identidad del sitio: fondo `piel-offwhite`, cards blancas `rounded-3xl`,
+títulos en Playfair navy, acentos en burdeos y la barra lateral con `bg-piel-gradient-navy`
++ `WarpGrid` + `BlobShape`. **No agregar colores fuera de la paleta** (los estados de
+Donaciones también salen de ahí: azul = bien, crema = en espera, burdeos = problema).
+
+| Componente (`components/panel/`) | Para qué |
+|---|---|
+| `PanelShell` | Barra lateral (menú desplegable en celular). Las secciones salen de `lib/admin/sections.ts` |
+| `PanelHeader` / `Notice` | Encabezado de sección y avisos |
+| `fields` | Inputs, botones, campo con error y opciones excluyentes |
+| `RowShell` | Fila plegable: miniatura, orden (arrastrar o flechas) y quitar |
+| `ImageField` + `prepareImage` | Subida con vista previa; achica la foto y le saca los metadatos (GPS) |
+| `FocalPicker` | Encuadre de una foto tocando el punto que se tiene que ver |
+| `SaveBar` + `useEditor` | Borrador, cambios sin guardar, deshacer, validación y guardado |
+| `HeroPreview` | Vista previa de la portada. Replica `sections/Hero`: si cambia uno, cambiar el otro |

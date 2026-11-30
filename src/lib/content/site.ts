@@ -2,9 +2,9 @@ import type { SiteContact } from "@/types/site";
 
 export const siteContact: SiteContact = {
   phone: "011 4201-1001",
-  // TODO(PIEL): número de WhatsApp institucional placeholder — confirmar antes de publicar.
-  // Todos los CTA "por WhatsApp" del sitio se construyen a partir de este valor.
-  whatsapp: "+54 9 11 0000-0000",
+  // WhatsApp institucional (lo pasó PIEL el 30/11/2026). Todos los CTA "por WhatsApp"
+  // del sitio se construyen a partir de este valor.
+  whatsapp: "+54 9 11 5992-2414",
   email: "info@asociacion-piel.org.ar",
   address: "Av. Palaá 536, Avellaneda, Provincia de Buenos Aires",
   instagram: "https://instagram.com/asociacionpiel",

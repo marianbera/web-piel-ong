@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
-import PanelNav from "@/components/panel/PanelNav";
+import PanelShell from "@/components/panel/PanelShell";
 import "../globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
@@ -22,9 +22,8 @@ export const metadata: Metadata = {
 export default function PanelRootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es" className={`${inter.variable} ${playfair.variable} antialiased`}>
-      <body className="min-h-screen bg-piel-offwhite">
-        <PanelNav />
-        <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">{children}</main>
+      <body>
+        <PanelShell>{children}</PanelShell>
       </body>
     </html>
   );

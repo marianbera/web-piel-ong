@@ -54,15 +54,29 @@ navegar, pero al intentar guardar avisa que falta configurar el almacenamiento.
 
 | Sección | Qué controla | Dónde se ve |
 |---|---|---|
-| **Equipo médico** | Áreas y profesionales: alta, baja, edición, orden y **foto** | `/quienes-somos/equipo` |
-| **Prensa** | Notas y videos en medios | `/quienes-somos/prensa` |
+| **Portada** | Diapositivas del inicio: foto, encuadre, textos, botón y orden. Se agregan y se quitan; siempre queda al menos una | `/` |
+| **Equipo médico** | Áreas y profesionales: alta, baja, edición, orden, cambio de área y **foto** | `/quienes-somos/equipo` |
+| **Prensa** | Notas y videos en medios, con **imagen de portada** opcional | `/quienes-somos/prensa` |
 | **Historias reales** | Testimonios de familias, con foto | `/historias` |
 | **Logos** | Colaboradores y empresas que acompañan | `/quienes-somos/nosotros` y `/se-parte/empresas` |
 | **Premios** | Reconocimientos, en el orden que se listen | `/quienes-somos/premios` |
 | **Obras sociales** | Coberturas con las que trabaja PIEL | `/como-acceder/obras-sociales` |
 
-Los cambios se publican **apenas se aprieta Guardar**. No hace falta avisarle a nadie,
-ni redeployar, ni esperar.
+Los cambios se publican **apenas se toca "Guardar y publicar"**. No hace falta avisarle a
+nadie, ni redeployar, ni esperar.
+
+### Cómo se usa
+
+- Cada lista muestra los registros cerrados. Con **Editar** se abre el formulario.
+- El **orden** se cambia arrastrando desde los puntitos de la izquierda o con las flechas.
+- Al **quitar** algo aparece **Deshacer**. Nada cambia en el sitio hasta guardar.
+- La barra de abajo dice siempre en qué estado está todo: *cambios sin guardar*, *publicado*
+  o qué falta corregir. Con **Descartar** se vuelve a lo último guardado.
+- Si se intenta salir con cambios sin guardar, el panel avisa.
+- **Portada:** cada diapositiva muestra cómo se va a ver en computadora y en celular. El
+  **encuadre** se elige tocando en la foto lo que siempre se tiene que ver. El botón se
+  elige de la lista de páginas del sitio.
+- **Equipo:** "Faltan N fotos · ver cuáles" deja solo a los profesionales sin foto.
 
 ### Qué NO se edita desde el panel (a propósito)
 
@@ -80,10 +94,12 @@ institucionales, porque aparecen en decenas de lugares del sitio a la vez.
 
 Se suben desde el mismo panel, con el botón de cada ficha.
 
-- Formatos: **JPG, PNG o WEBP**. Máximo **5 MB**.
-- **Fotos de profesionales:** retrato vertical 4:5 (por ejemplo 800 × 1000 px), encuadre
-  de busto, fondo neutro. Sin foto, la ficha muestra las iniciales sobre el degradé de
-  marca — nunca queda un hueco roto.
+- Formatos: **JPG, PNG o WEBP**. No hace falta achicarlas antes: el panel las prepara solo
+  (hasta 2400 px de lado) y les **saca los metadatos**, incluida la ubicación GPS que
+  traen las fotos de celular. Las HEIC de iPhone se pasan a JPG antes de subirlas.
+- **Fotos de profesionales:** se muestran en un círculo. Mejor de frente, cara centrada y
+  fondo neutro. Sin foto, la ficha muestra las iniciales — nunca queda un hueco roto.
+- **Portada:** foto horizontal y grande.
 - **Logos:** preferentemente PNG con fondo transparente.
 - Las fotos de personas necesitan **autorización de uso de imagen** antes de publicarse.
 
@@ -94,6 +110,12 @@ Se suben desde el mismo panel, con el botón de cada ficha.
 Todo el contenido cargado desde el panel está en el Storage Account, contenedor `panel`:
 carpeta `contenido/` (los JSON) e `imagenes/` (las fotos). Se puede descargar desde el
 portal de Azure (Storage Account → Contenedores → `panel`) o con Azure Storage Explorer.
+
+## Probar el panel en una PC, sin Azure
+
+Con **Azurite**, el emulador de Azure Blob de Microsoft (`npx -p azurite azurite-blob --skipApiVersionCheck`):
+poner su cadena de conexión de desarrollo en `AZURE_STORAGE_CONNECTION_STRING` de
+`.env.local`, crear el contenedor `panel` con acceso anónimo a blobs y correr `npm run dev`.
 
 ## Si en el futuro cambia el almacenamiento
 

@@ -30,7 +30,7 @@ const pesos = new Intl.NumberFormat("es-AR", {
 
 /** Botón de opción con el mismo estilo para modalidad, monto y duración. */
 function optionClass(isActive: boolean) {
-  return `w-full rounded-full border-2 px-4 py-2 text-sm font-semibold transition ${
+  return `w-full rounded-full border-2 px-2 py-2.5 text-sm font-semibold transition sm:px-4 ${
     isActive
       ? "border-piel-navy bg-piel-navy text-white"
       : "border-piel-navy/25 text-piel-navy hover:border-piel-navy"

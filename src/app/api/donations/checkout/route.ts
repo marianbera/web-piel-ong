@@ -58,6 +58,9 @@ export async function POST(request: Request) {
   if (!nombre || !email) {
     return NextResponse.json({ error: "Faltan el nombre y el email." }, { status: 400 });
   }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return NextResponse.json({ error: "Revisá el email: parece que está mal escrito." }, { status: 400 });
+  }
   if (frecuencia === "unica" && !DONACION_UNICA_HABILITADA) {
     return NextResponse.json(
       { error: "Por ahora las donaciones son mensuales." },

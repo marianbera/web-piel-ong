@@ -79,6 +79,8 @@ export interface PressItem {
   date: string;
   href: string;
   kind: "nota" | "video";
+  /** Imagen de portada (opcional). */
+  image?: string;
 }
 
 export interface PrensaPageContent {

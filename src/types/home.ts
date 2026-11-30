@@ -1,8 +1,12 @@
 export type HeroCtaIcon = "heart";
 
 export interface HeroSlide {
-  /** `position`: utilidad de object-position de Tailwind para ajustar el encuadre. */
-  image?: { src: string; alt: string; position?: string };
+  /**
+   * `position`: encuadre, como valor CSS de object-position ("50% 35%"). No es una
+   * clase de Tailwind porque también se carga desde el panel, y las clases que no
+   * están escritas en el código no existen en el CSS.
+   */
+  image: { src: string; alt: string; position?: string };
   /** Lado donde se ubica el texto del slide en desktop. Por defecto, derecha. */
   align?: "left" | "right";
   title: string;

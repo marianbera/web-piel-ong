@@ -29,6 +29,10 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "**.blob.core.windows.net",
       },
+      // Azurite, el emulador de Azure Blob, para probar el panel en desarrollo.
+      ...(process.env.NODE_ENV === "development"
+        ? [{ protocol: "http" as const, hostname: "127.0.0.1", port: "10000" }]
+        : []),
     ],
   },
 

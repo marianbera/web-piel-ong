@@ -3,8 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { heroSlides } from "@/lib/content/home";
 import { SupportIcon } from "@/components/ui/icons";
+import type { AdminHeroSlide } from "@/lib/admin/types";
 
 function Chevron({ dir }: { dir: "left" | "right" }) {
   return (
@@ -18,8 +18,9 @@ function Chevron({ dir }: { dir: "left" | "right" }) {
   );
 }
 
-export default function Hero() {
-  const count = heroSlides.length;
+/** Portada del Home. Las diapositivas se editan desde /panel → Portada. */
+export default function Hero({ slides }: { slides: AdminHeroSlide[] }) {
+  const count = slides.length;
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
 
@@ -34,8 +35,10 @@ export default function Hero() {
 
   return (
     <section aria-roledescription="carrusel" aria-label="Presentación de Asociación PIEL">
+      {/* Todas las diapositivas ocupan la misma celda de la grilla: la portada mide lo que
+          la más alta y un texto largo cargado desde el panel nunca se corta. */}
       <div
-        className="bg-piel-halo relative h-[34rem] overflow-hidden bg-piel-navy lg:h-[42rem]"
+        className="bg-piel-halo relative grid min-h-[34rem] overflow-hidden bg-piel-navy lg:min-h-[42rem]"
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
         onFocusCapture={() => setPaused(true)}
@@ -48,55 +51,58 @@ export default function Hero() {
           <div className="absolute left-14 top-1/2 hidden h-64 w-64 -translate-y-1/2 rounded-full bg-piel-blue-soft/10 blur-2xl lg:block" />
         </div>
 
-        {heroSlides.map((slide, i) => {
-          const isDonate = slide.cta.icon === "heart";
+        {slides.map((slide, i) => {
+          const isDonate = slide.ctaStyle === "donar";
+          // Un solo h1 por página: el de la primera diapositiva.
+          const Title = i === 0 ? "h1" : "h2";
           return (
             <div
-              key={slide.title}
+              key={slide.id}
               role="group"
               aria-roledescription="diapositiva"
               aria-label={`${i + 1} de ${count}`}
               aria-hidden={i !== index}
-              className={`absolute inset-0 transition-opacity duration-700 ${
+              className={`relative [grid-area:1/1] transition-opacity duration-700 ${
                 i === index ? "opacity-100" : "pointer-events-none opacity-0"
               }`}
             >
-              {slide.image && (
-                <>
-                  <Image
-                    src={slide.image.src}
-                    alt={slide.image.alt}
-                    fill
-                    priority={i === 0}
-                    sizes="100vw"
-                    className={`object-cover ${slide.image.position ?? "object-center"}`}
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-r from-piel-navy/75 via-piel-navy/45 to-piel-navy/70" />
-                </>
-              )}
+              <Image
+                src={slide.image}
+                alt={slide.alt}
+                fill
+                priority={i === 0}
+                sizes="100vw"
+                className="object-cover"
+                style={{ objectPosition: slide.position }}
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-piel-navy/75 via-piel-navy/45 to-piel-navy/70" />
 
-              <div className="relative mx-auto flex h-full max-w-7xl items-center px-6 sm:px-10 lg:px-8">
+              <div className="relative mx-auto flex h-full max-w-7xl items-center px-6 pb-24 pt-14 sm:px-10 lg:px-20 lg:py-20 2xl:px-8">
                 <div
-                  className={`max-w-lg text-white lg:w-[46%] ${
+                  className={`w-full max-w-lg text-white lg:w-[46%] ${
                     slide.align === "left" ? "lg:mr-auto" : "lg:ml-auto"
                   }`}
                 >
-                  <h1 className="text-4xl font-bold leading-[1.05] sm:text-5xl lg:text-6xl">
+                  <Title className="break-words font-heading text-4xl font-bold leading-[1.05] sm:text-5xl lg:text-6xl">
                     {slide.title}
-                  </h1>
-                  <p className="mt-5 text-lg leading-relaxed text-gray-300">{slide.subtitle}</p>
-                  <Link
-                    href={slide.cta.href}
-                    tabIndex={i === index ? undefined : -1}
-                    className={`mt-9 inline-flex items-center gap-2.5 rounded-full px-8 py-3.5 text-sm font-semibold transition ${
-                      isDonate
-                        ? "bg-piel-burgundy text-white hover:bg-piel-burgundy/90"
-                        : "bg-white text-piel-navy hover:bg-white/90"
-                    }`}
-                  >
-                    {isDonate && <SupportIcon className="h-5 w-5" />}
-                    {slide.cta.label}
-                  </Link>
+                  </Title>
+                  {slide.subtitle && (
+                    <p className="mt-5 text-lg leading-relaxed text-gray-300">{slide.subtitle}</p>
+                  )}
+                  {slide.ctaLabel && slide.ctaHref && (
+                    <Link
+                      href={slide.ctaHref}
+                      tabIndex={i === index ? undefined : -1}
+                      className={`mt-9 inline-flex items-center gap-2.5 rounded-full px-8 py-3.5 text-sm font-semibold transition ${
+                        isDonate
+                          ? "bg-piel-burgundy text-white hover:bg-piel-burgundy/90"
+                          : "bg-white text-piel-navy hover:bg-white/90"
+                      }`}
+                    >
+                      {isDonate && <SupportIcon className="h-5 w-5" />}
+                      {slide.ctaLabel}
+                    </Link>
+                  )}
                 </div>
               </div>
             </div>
@@ -109,7 +115,7 @@ export default function Hero() {
               type="button"
               aria-label="Diapositiva anterior"
               onClick={() => go(index - 1)}
-              className="absolute left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-white/5 text-white backdrop-blur-sm transition hover:bg-white hover:text-piel-navy sm:left-6"
+              className="absolute bottom-4 left-4 flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-white/5 text-white backdrop-blur-sm transition hover:bg-white hover:text-piel-navy sm:left-6 lg:bottom-auto lg:top-1/2 lg:-translate-y-1/2"
             >
               <Chevron dir="left" />
             </button>
@@ -117,15 +123,15 @@ export default function Hero() {
               type="button"
               aria-label="Diapositiva siguiente"
               onClick={() => go(index + 1)}
-              className="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-white/5 text-white backdrop-blur-sm transition hover:bg-white hover:text-piel-navy sm:right-6"
+              className="absolute bottom-4 right-4 flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-white/5 text-white backdrop-blur-sm transition hover:bg-white hover:text-piel-navy sm:right-6 lg:bottom-auto lg:top-1/2 lg:-translate-y-1/2"
             >
               <Chevron dir="right" />
             </button>
 
             <div className="absolute bottom-7 left-1/2 flex -translate-x-1/2 items-center gap-2.5">
-              {heroSlides.map((slide, i) => (
+              {slides.map((slide, i) => (
                 <button
-                  key={slide.title}
+                  key={slide.id}
                   type="button"
                   aria-label={`Ir a la diapositiva ${i + 1}`}
                   aria-current={i === index}

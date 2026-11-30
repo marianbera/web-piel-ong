@@ -4,23 +4,15 @@ import BlobShape from "@/components/brand/BlobShape";
 import GradientBackground from "@/components/brand/GradientBackground";
 import Reveal from "@/components/ui/Reveal";
 import { donateBlock } from "@/lib/content/home";
-
-/**
- * Interruptor de la pasarela de pago.
- *
- * TODO(PIEL): integración de pagos — cuando Mercado Pago esté conectado, poner
- * esto en `true` y el botón "Donar online" aparece en su lugar reservado, al
- * lado del CTA actual. El hueco ya está contemplado en el layout (la fila de
- * botones es un flex-wrap), así que no hay que rediseñar nada.
- *
- * Se deja apagado a propósito: un botón de donación que no cobra es peor que
- * no tenerlo.
- */
-const ONLINE_PAYMENTS_ENABLED = false;
+import { isMercadoPagoConfigured } from "@/lib/donaciones/mercadopago";
 
 /**
  * Banda de donación (fuente 1.4 del doc de contenido). Cierra la Home y la
  * página de Sé parte con la llamada a colaborar.
+ *
+ * "Donar online" aparece solo cuando Mercado Pago está conectado: un botón de
+ * donación que no cobra es peor que no tenerlo. La página que la use tiene que ser
+ * dinámica, porque la variable se lee en cada visita y no al compilar.
  */
 export default function DonateBand() {
   const { title, text, cta } = donateBlock;
@@ -53,8 +45,7 @@ export default function DonateBand() {
             </span>
           </Link>
 
-          {/* Lugar reservado para el botón de pago online. Ver ONLINE_PAYMENTS_ENABLED. */}
-          {ONLINE_PAYMENTS_ENABLED && (
+          {isMercadoPagoConfigured() && (
             <Link
               href="/se-parte/donar#online"
               className="inline-flex items-center gap-2 rounded-full border-2 border-white/70 px-7 py-3 text-sm font-semibold text-white transition hover:bg-white hover:text-piel-navy"

@@ -2,9 +2,11 @@ import { isAzureBlobConfigured, panelContainer } from "@/lib/admin/azureBlob";
 import { equipoContent, premiosContent, prensaContent } from "@/lib/content/quienes-somos";
 import { obrasSocialesContent } from "@/lib/content/como-acceder";
 import { colaboradores, empresas } from "@/lib/content/colaboradores";
+import { heroSlides } from "@/lib/content/home";
 import type {
   AdminAward,
   AdminCoverage,
+  AdminHeroSlide,
   AdminLogo,
   AdminPressItem,
   AdminStory,
@@ -35,16 +37,21 @@ export function isStoreConfigured() {
   return isAzureBlobConfigured();
 }
 
-async function read<T>(name: CollectionName, seed: T): Promise<T> {
+/** Lo último guardado, o la semilla si esa sección nunca se guardó. Si falla, tira error. */
+async function load<T>(name: CollectionName, seed: T): Promise<T> {
   if (!isStoreConfigured()) return seed;
+  // Se lee con el SDK, contra la API: siempre devuelve lo último guardado, sin
+  // cachés de por medio.
+  const blob = panelContainer().getBlockBlobClient(blobPath(name));
+  if (!(await blob.exists())) return seed;
+  const buffer = await blob.downloadToBuffer();
+  return JSON.parse(buffer.toString("utf8")) as T;
+}
 
+/** Lectura para el sitio público: ante un problema, muestra la semilla y no se cae. */
+async function read<T>(name: CollectionName, seed: T): Promise<T> {
   try {
-    // Se lee con el SDK, contra la API: siempre devuelve lo último guardado, sin
-    // cachés de por medio.
-    const blob = panelContainer().getBlockBlobClient(blobPath(name));
-    if (!(await blob.exists())) return seed;
-    const buffer = await blob.downloadToBuffer();
-    return JSON.parse(buffer.toString("utf8")) as T;
+    return await load(name, seed);
   } catch (error) {
     // JSON ilegible o problema de conexión: se usa la semilla del código.
     console.error(`[panel] no se pudo leer ${name} del almacenamiento`, error);
@@ -123,6 +130,19 @@ const seedCoberturas: AdminCoverage[] = (obrasSocialesContent.coverages ?? []).m
   })
 );
 
+const seedHero: AdminHeroSlide[] = heroSlides.map((slide, i) => ({
+  id: idFrom(slide.title, i),
+  image: slide.image.src,
+  alt: slide.image.alt,
+  position: slide.image.position ?? "50% 50%",
+  align: slide.align ?? "right",
+  title: slide.title,
+  subtitle: slide.subtitle,
+  ctaLabel: slide.cta.label,
+  ctaHref: slide.cta.href,
+  ctaStyle: slide.cta.icon === "heart" ? "donar" : "normal",
+}));
+
 /* ── Lectores usados por las páginas públicas ─────────────────────────────── */
 
 export const getTeamGroups = () => read<AdminTeamGroup[]>("equipo", seedEquipo);
@@ -132,20 +152,38 @@ export const getLogos = () => read<AdminLogo[]>("logos", seedLogos);
 export const getAwards = () => read<AdminAward[]>("premios", seedPremios);
 export const getCoverages = () => read<AdminCoverage[]>("obras-sociales", seedCoberturas);
 
-/** Lector genérico por nombre, para el panel. */
-export async function getCollection(name: CollectionName) {
-  switch (name) {
-    case "equipo":
-      return getTeamGroups();
-    case "prensa":
-      return getPressItems();
-    case "historias":
-      return getStories();
-    case "logos":
-      return getLogos();
-    case "premios":
-      return getAwards();
-    case "obras-sociales":
-      return getCoverages();
-  }
+/** La portada nunca puede quedar vacía: si lo guardado no tiene diapositivas, va la semilla. */
+export async function getHeroSlides(): Promise<AdminHeroSlide[]> {
+  const slides = await read<AdminHeroSlide[]>("hero", seedHero);
+  return Array.isArray(slides) && slides.length > 0 ? slides : seedHero;
+}
+
+/** Contenido de cada colección, tipado, para el panel. */
+interface CollectionData {
+  hero: AdminHeroSlide[];
+  equipo: AdminTeamGroup[];
+  prensa: AdminPressItem[];
+  historias: AdminStory[];
+  logos: AdminLogo[];
+  premios: AdminAward[];
+  "obras-sociales": AdminCoverage[];
+}
+
+const SEEDS: CollectionData = {
+  hero: seedHero,
+  equipo: seedEquipo,
+  prensa: seedPrensa,
+  historias: [],
+  logos: seedLogos,
+  premios: seedPremios,
+  "obras-sociales": seedCoberturas,
+};
+
+/**
+ * Lector para el panel. A diferencia de los del sitio, **no** cae a la semilla si la
+ * lectura falla: el panel abriría con el contenido viejo y, al guardar, pisaría todo
+ * lo que PIEL había cargado. Con un error, el panel avisa y no deja editar.
+ */
+export function getCollection<N extends CollectionName>(name: N): Promise<CollectionData[N]> {
+  return load(name, SEEDS[name]);
 }

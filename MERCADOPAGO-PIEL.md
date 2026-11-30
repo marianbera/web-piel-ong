@@ -190,7 +190,7 @@ Lista completa (panel, formularios) en `HANDOFF.md`.
   webhook (incluidos ids alfanuméricos y avisos viejos); y la lógica de la base contra un
   Postgres real: cobros avisados dos veces, cobros que llegan antes que el alta, bajas y
   una base que ya existía.
-- **Sin probar contra una base real:** las columnas nuevas de duración (`meses` y `fin`
-  en `suscripciones`). Se agregan solas con `ADD COLUMN IF NOT EXISTS`.
+- **Probado contra un Postgres local (PGlite) con el driver `pg`:** las columnas de
+  duración (`meses` y `fin`) y el listado de `/panel/donaciones`.
 - **Falta probar contra Mercado Pago** (paso 5): el recorrido completo, incluida una
   suscripción con fecha de fin.

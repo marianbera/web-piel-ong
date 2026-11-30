@@ -23,6 +23,8 @@ export interface AdminPressItem {
   href: string;
   /** "nota" abre el link; "video" además lo marca visualmente como audiovisual. */
   kind: "nota" | "video";
+  /** Imagen de portada. Sin ella, los videos usan la miniatura de YouTube. */
+  image?: string;
 }
 
 export interface AdminStory {
@@ -55,8 +57,28 @@ export interface AdminCoverage {
   logo?: string;
 }
 
+/** Diapositiva de la portada del Home. */
+export interface AdminHeroSlide {
+  id: string;
+  image: string;
+  /** Descripción de la foto para lectores de pantalla. */
+  alt: string;
+  /** Encuadre: valor CSS de object-position ("50% 35%"). */
+  position: string;
+  /** Lado del texto en pantallas grandes. */
+  align: "left" | "right";
+  title: string;
+  subtitle: string;
+  /** Sin texto, la diapositiva no muestra botón. */
+  ctaLabel: string;
+  ctaHref: string;
+  /** "donar" lo muestra en burdeos con el corazón. */
+  ctaStyle: "normal" | "donar";
+}
+
 /** Nombre de cada colección editable. Es también el nombre del archivo JSON. */
 export const COLLECTIONS = [
+  "hero",
   "equipo",
   "prensa",
   "historias",

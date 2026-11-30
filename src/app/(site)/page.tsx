@@ -4,11 +4,17 @@ import Differentiators from "@/components/sections/Differentiators";
 import HumanBlock from "@/components/sections/HumanBlock";
 import AccessHelp from "@/components/sections/AccessHelp";
 import BrandDivider from "@/components/brand/BrandDivider";
+import { getHeroSlides } from "@/lib/admin/store";
 
-export default function Home() {
+// La portada se edita desde /panel: la página se arma en cada visita.
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  const slides = await getHeroSlides();
+
   return (
     <>
-      <Hero />
+      <Hero slides={slides} />
       <AboutSummary />
       <Differentiators />
       {/* Franja separadora de marca: da respiro entre dos bloques de fondo tintado. */}
