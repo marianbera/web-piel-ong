@@ -1,0 +1,55 @@
+# Despliegue a Azure App Service (Linux, Node 22).
+#
+# Compila acá (en GitHub) y sube solo el servidor standalone de Next.js, ya armado.
+# El App Service no compila nada: arranca con `node server.js`.
+#
+# Configuración en GitHub → Settings → Secrets and variables → Actions (ver HANDOFF.md):
+#   Variables: AZURE_WEBAPP_NAME, NEXT_PUBLIC_SITE_URL, NEXT_PUBLIC_META_PIXEL_ID (opcional)
+#   Secrets:   AZURE_WEBAPP_PUBLISH_PROFILE
+#
+# Mientras AZURE_WEBAPP_NAME no esté definida, el job se saltea (no falla).
+
+name: Deploy a Azure
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ vars.AZURE_WEBAPP_NAME != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Compilar
+        run: npm run build
+        env:
+          # Las NEXT_PUBLIC_* se incrustan al compilar: tienen que estar acá.
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+          NEXT_PUBLIC_META_PIXEL_ID: ${{ vars.NEXT_PUBLIC_META_PIXEL_ID }}
+
+      - name: Armar el paquete standalone
+        run: |
+          cp -r public .next/standalone/public
+          cp -r .next/static .next/standalone/.next/static
+
+      - name: Desplegar al App Service
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: .next/standalone

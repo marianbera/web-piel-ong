@@ -1,6 +1,5 @@
-import { put } from "@vercel/blob";
 import { NextResponse } from "next/server";
-import { isStoreConfigured } from "@/lib/admin/store";
+import { isAzureBlobConfigured, panelContainer } from "@/lib/admin/azureBlob";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const ALLOWED = new Map([
@@ -23,17 +22,17 @@ function safeName(originalName: string, extension: string) {
 }
 
 /**
- * Subida de imágenes del panel a Vercel Blob.
+ * Subida de imágenes del panel a Azure Blob Storage.
  *
- * En Vercel no se puede escribir en `public/`: el filesystem es de solo lectura
- * y cualquier archivo guardado ahí desaparecería en el siguiente despliegue.
+ * No se guardan en `public/`: cualquier archivo escrito en el disco del servidor
+ * desaparecería en el siguiente despliegue.
  */
 export async function POST(request: Request) {
-  if (!isStoreConfigured()) {
+  if (!isAzureBlobConfigured()) {
     return NextResponse.json(
       {
         error:
-          "Falta configurar el almacenamiento de imágenes. En Vercel: pestaña Storage → crear un Blob Store y conectarlo a este proyecto.",
+          "Falta configurar el almacenamiento de imágenes: cargar AZURE_STORAGE_CONNECTION_STRING en las variables del App Service.",
       },
       { status: 503 }
     );
@@ -57,11 +56,16 @@ export async function POST(request: Request) {
   }
 
   try {
-    const blob = await put(`imagenes/${safeName(file.name, extension)}`, file, {
-      access: "public",
-      contentType: file.type,
-      // El nombre ya lleva un sufijo aleatorio propio, así que no hace falta otro.
-      addRandomSuffix: false,
+    // El nombre lleva un sufijo aleatorio, así que nunca pisa otra imagen y se
+    // puede cachear para siempre.
+    const blob = panelContainer().getBlockBlobClient(
+      `imagenes/${safeName(file.name, extension)}`
+    );
+    await blob.uploadData(Buffer.from(await file.arrayBuffer()), {
+      blobHTTPHeaders: {
+        blobContentType: file.type,
+        blobCacheControl: "public, max-age=31536000, immutable",
+      },
     });
     return NextResponse.json({ src: blob.url });
   } catch (error) {

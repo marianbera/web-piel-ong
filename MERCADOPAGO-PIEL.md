@@ -16,7 +16,7 @@
 no esté `MP_ACCESS_TOKEN`, la página de Donar muestra un aviso, no un formulario que no
 puede cobrar.
 
-> El sitio se migra de Vercel a **Azure App Service**. Toda la puesta en marcha se hace
+> El sitio corre en **Azure App Service**. Toda la puesta en marcha se hace
 > contra la **URL final de Azure**, y **no se configura nada en Vercel**. El resumen para
 > quien sigue la migración está en **`HANDOFF.md`**.
 
@@ -87,16 +87,12 @@ avisa por webhook y el estado cambia solo a **aprobada**.
 
 ## Puesta en marcha (en Azure)
 
-### 1. Base de datos: Neon Postgres
+### 1. Base de datos: Azure Database for PostgreSQL
 
-Crear un proyecto en [neon.tech](https://neon.tech) (directo, no desde Vercel) y copiar la
-**connection string** a `DATABASE_URL`. Las tablas (`donaciones` y `suscripciones`) se
-crean solas la primera vez que se usan; si la base ya existía, las columnas nuevas se
-agregan solas sin tocar lo registrado.
-
-> El código usa el driver serverless de Neon (`@neondatabase/serverless`), que habla con
-> el proxy de Neon. Con otro Postgres (por ejemplo, Azure Database for PostgreSQL) **no
-> funciona** sin cambiar el driver en `lib/donaciones/db.ts`.
+Crear el servidor flexible en el grupo `rg-web-piel` y cargar `DATABASE_URL` (paso a paso
+en `HANDOFF.md`, sección 4.1). Las tablas (`donaciones` y `suscripciones`) se crean
+solas la primera vez que se usan; si la base ya existía, las columnas nuevas se agregan
+solas sin tocar lo registrado. El driver es `pg`: sirve cualquier Postgres.
 
 > **Por qué una base y no un JSON** como el resto del contenido del panel: si dos pagos
 > se confirman al mismo tiempo, un ciclo "leer JSON → agregar → escribir JSON" pierde uno

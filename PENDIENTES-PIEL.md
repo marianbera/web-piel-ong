@@ -118,7 +118,7 @@ no tiene archivo, la tarjeta muestra el nombre.
   Jerárquicos Salud y Osmédica, en `public/obras-sociales/`. **Etica+ y OSCHOCA** van con el
   nombre: de OSCHOCA solo hay un banner de baja resolución, y no se pudo confirmar que
   Etica+ sea "Ética Salud". El panel tiene un campo de logo nuevo para cargarlos.
-- **Ojo si el Blob Store ya existe:** logos, prensa, coberturas y equipo son el contenido
+- **Ojo si el almacenamiento del panel ya tiene datos:** logos, prensa, coberturas y equipo son el contenido
   inicial. Si alguien ya guardó esas secciones desde el panel, se sigue viendo lo guardado
   (sin las fotos, logos ni cambios nuevos) y hay que cargarlos a mano.
 
@@ -130,11 +130,11 @@ no tiene archivo, la tarjeta muestra el nombre.
   monto") y **duración** (6 meses, 12 meses o sin fecha de fin). Registro de todo en
   `/panel/donaciones`. Paso a paso en **`MERCADOPAGO-PIEL.md`**; la puesta en marcha en
   Azure, con las variables exactas, en **`HANDOFF.md`**. Falta:
-  1. Conectar la base **Neon Postgres** (`DATABASE_URL`).
+  1. Crear la base **Azure Database for PostgreSQL** y cargar `DATABASE_URL`.
   2. Cargar el **Access Token** de producción (`MP_ACCESS_TOKEN`) en Azure.
   3. Configurar el **webhook** en MP con la **URL final de Azure** y los eventos **Pagos** y
      **Planes y suscripciones**, y cargar su clave secreta (`MP_WEBHOOK_SECRET`).
-  4. Probar el recorrido completo (ver HANDOFF.md, sección 8).
+  4. Probar el recorrido completo (ver HANDOFF.md, sección 6).
   - **No se configura nada en Vercel:** el sitio se migra a Azure App Service.
   - **A confirmar con PIEL:** si quieren también la **donación por única vez** (escrita y
     apagada: `DONACION_UNICA_HABILITADA` en `lib/content/donar.ts`) y qué **duraciones**
@@ -204,9 +204,8 @@ Formato: cuadradas, con la persona centrada; la tarjeta las muestra en círculo.
 
 ### ⚙️ Panel — pasos pendientes de infraestructura (Azure)
 El sitio se migra a **Azure App Service** (ver `HANDOFF.md`). Falta:
-1. **Decidir dónde guarda el panel su contenido.** Hoy es Vercel Blob
-   (`BLOB_READ_WRITE_TOKEN`): o se crea un Blob Store en Vercel solo como almacenamiento,
-   o se pasa a Azure Blob Storage. Detalle en `HANDOFF.md`, sección 6.
+1. **Crear el almacenamiento del panel** en Azure Blob Storage y cargar
+   `AZURE_STORAGE_CONNECTION_STRING`. Paso a paso en `HANDOFF.md`, sección 4.2.
 2. **Definir credenciales**: `ADMIN_USER`, `ADMIN_PASSWORD` y `ADMIN_SESSION_SECRET`
    en las variables de la app en Azure.
 3. **Reiniciar / redesplegar** el App Service.
@@ -261,7 +260,7 @@ mensaje explicando qué falta.
   título del libro "Manual de Fisuras Labiopalatinas".
 - **Consentimiento:** las fotos de Anestesia y del Club de la Familia muestran
   pacientes y familias reconocibles (ver sección 4).
-- **Ojo con el Blob Store:** Equipo, Premios y Logos se editan desde el panel. Si alguna
+- **Ojo con el almacenamiento del panel:** Equipo, Premios y Logos se editan desde el panel. Si alguna
   de esas secciones ya se guardó alguna vez, se sigue viendo lo guardado y estos cambios
   (Aliberti/ORL/Nutrición, período de Herrod, Gantz y los logos nuevos) hay que hacerlos
   a mano desde `/panel`.

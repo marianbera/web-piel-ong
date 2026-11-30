@@ -1,4 +1,4 @@
-import { head, put } from "@vercel/blob";
+import { isAzureBlobConfigured, panelContainer } from "@/lib/admin/azureBlob";
 import { equipoContent, premiosContent, prensaContent } from "@/lib/content/quienes-somos";
 import { obrasSocialesContent } from "@/lib/content/como-acceder";
 import { colaboradores, empresas } from "@/lib/content/colaboradores";
@@ -15,60 +15,54 @@ import type {
 /**
  * Almacenamiento del contenido editable desde `/panel`.
  *
- * El sitio corre en **Vercel**, cuyo filesystem es de solo lectura: no se puede
- * guardar nada en disco. Por eso cada colección es un JSON en **Vercel Blob**.
+ * Lo que se guarda desde el panel no puede ir al disco del servidor: se pierde en
+ * cada despliegue. Por eso cada colección es un JSON en **Azure Blob Storage**.
  *
  * Si el blob todavía no existe (nadie guardó nunca esa sección), se devuelve la
  * semilla: el contenido que vive en `lib/content/*`. Así el sitio funciona igual
  * sin haber tocado el panel, y el panel abre con los datos reales cargados en vez
  * de en blanco.
  *
- * Requiere la variable `BLOB_READ_WRITE_TOKEN`, que Vercel inyecta sola al crear
- * el Blob Store en el proyecto. Sin ella, la lectura cae a las semillas (el sitio
- * se ve bien) y el guardado devuelve un error explicando qué falta.
+ * Requiere `AZURE_STORAGE_CONNECTION_STRING` (ver `azureBlob.ts`). Sin ella, la
+ * lectura cae a las semillas (el sitio se ve bien) y el guardado devuelve un
+ * error explicando qué falta.
  */
 
-/** Ruta del JSON de cada colección dentro del store. */
+/** Ruta del JSON de cada colección dentro del contenedor. */
 const blobPath = (name: CollectionName) => `contenido/${name}.json`;
 
 export function isStoreConfigured() {
-  return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+  return isAzureBlobConfigured();
 }
 
 async function read<T>(name: CollectionName, seed: T): Promise<T> {
   if (!isStoreConfigured()) return seed;
 
   try {
-    // `head` siempre pega contra la API (no pasa por el CDN), así que devuelve
-    // metadata fresca. Con `uploadedAt` como query rompemos el caché del CDN:
-    // el contenido del blob se cachea mínimo 60 s y si no, el panel guardaría y
-    // la página seguiría mostrando lo viejo durante un minuto.
-    const meta = await head(blobPath(name));
-    const response = await fetch(`${meta.url}?v=${meta.uploadedAt.getTime()}`, {
-      cache: "no-store",
-    });
-    if (!response.ok) return seed;
-    return (await response.json()) as T;
-  } catch {
-    // Blob inexistente todavía, o JSON ilegible: se usa la semilla del código.
+    // Se lee con el SDK, contra la API: siempre devuelve lo último guardado, sin
+    // cachés de por medio.
+    const blob = panelContainer().getBlockBlobClient(blobPath(name));
+    if (!(await blob.exists())) return seed;
+    const buffer = await blob.downloadToBuffer();
+    return JSON.parse(buffer.toString("utf8")) as T;
+  } catch (error) {
+    // JSON ilegible o problema de conexión: se usa la semilla del código.
+    console.error(`[panel] no se pudo leer ${name} del almacenamiento`, error);
     return seed;
   }
 }
 
 export async function write<T>(name: CollectionName, data: T): Promise<void> {
-  if (!isStoreConfigured()) {
-    throw new Error(
-      "Falta configurar el almacenamiento. En Vercel: pestaña Storage → crear un Blob Store y conectarlo a este proyecto."
-    );
-  }
-
-  await put(blobPath(name), `${JSON.stringify(data, null, 2)}\n`, {
-    access: "public",
-    contentType: "application/json",
-    // Pathname fijo: cada guardado pisa al anterior en la misma ruta.
-    addRandomSuffix: false,
-    allowOverwrite: true,
-  });
+  const body = `${JSON.stringify(data, null, 2)}\n`;
+  // Ruta fija: cada guardado pisa al anterior.
+  await panelContainer()
+    .getBlockBlobClient(blobPath(name))
+    .upload(body, Buffer.byteLength(body), {
+      blobHTTPHeaders: {
+        blobContentType: "application/json; charset=utf-8",
+        blobCacheControl: "no-cache",
+      },
+    });
 }
 
 /* ── Semillas: el contenido que ya vive en el código ──────────────────────── */
