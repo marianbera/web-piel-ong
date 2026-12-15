@@ -37,9 +37,9 @@ import {
  * confiar en el cuerpo de la notificación: si los avisos llegan desordenados,
  * igual queda registrado el último estado real.
  *
- * Si llega un cobro de una suscripción que no tenemos (por ejemplo, una de los
- * planes de Padrinazgo del sitio anterior, que la búsqueda de MP no devuelve),
- * se trae de MP y se registra antes del cobro, así aparece en Aportes mensuales.
+ * Si llega un cobro de una suscripción que no tenemos, se trae de MP y se
+ * registra antes del cobro, así aparece en Aportes mensuales (ver
+ * asegurarSuscripcion por los ids viejos de las suscripciones de plan).
  */
 
 /** Ventana de tolerancia del timestamp, contra reenvíos de notificaciones viejas. */
@@ -69,8 +69,8 @@ async function procesarPago(paymentId: string) {
     esRecurrente || (referencia !== null && (await esReferenciaDeSuscripcion(referencia)));
 
   if (esMensual) {
-    if (preapprovalId) await asegurarSuscripcion(String(preapprovalId), datos.email);
-    await registrarCobroSuscripcion({ ...datos, preapprovalId, referencia });
+    const idActual = preapprovalId ? await asegurarSuscripcion(String(preapprovalId), datos.email) : null;
+    await registrarCobroSuscripcion({ ...datos, preapprovalId: idActual, referencia });
   } else {
     await registrarResultadoPago({ ...datos, referencia });
   }
@@ -79,10 +79,9 @@ async function procesarPago(paymentId: string) {
 /** Trae la suscripción de MP y la guarda (alta, cambio de estado o una que no teníamos). */
 async function guardarSuscripcion(preapprovalId: string, emailAlternativo = "") {
   const suscripcion = await obtenerSuscripcion(preapprovalId);
-  await guardarSuscripcionDeMP({
-    ...datosDeSuscripcion(suscripcion, preapprovalId, emailAlternativo),
-    origen: "mercadopago",
-  });
+  const datos = datosDeSuscripcion(suscripcion, preapprovalId, emailAlternativo);
+  await guardarSuscripcionDeMP({ ...datos, origen: "mercadopago" });
+  return datos.preapprovalId;
 }
 
 async function procesarSuscripcion(preapprovalId: string) {
@@ -91,14 +90,20 @@ async function procesarSuscripcion(preapprovalId: string) {
 
 /**
  * Antes de registrar un cobro mensual: si su suscripción no está en la base, se
- * trae de MP. Si eso falla, el cobro se registra igual (la plata no se pierde)
- * y se reintenta con el cobro del mes siguiente.
+ * trae de MP y se guarda. Devuelve el id con el que se guarda el cobro.
+ *
+ * Los cobros de las suscripciones de plan (Padrinazgo, 2023) traen un id viejo,
+ * que MP resuelve a la suscripción con su id actual: el cobro se guarda con el
+ * actual, así queda unido a su aporte mensual. Si consultar a MP falla, el cobro
+ * se registra igual con el id que trajo (la plata no se pierde).
  */
 async function asegurarSuscripcion(preapprovalId: string, emailDelCobro: string) {
   try {
-    if (!(await existeSuscripcion(preapprovalId))) await guardarSuscripcion(preapprovalId, emailDelCobro);
+    if (await existeSuscripcion(preapprovalId)) return preapprovalId;
+    return await guardarSuscripcion(preapprovalId, emailDelCobro);
   } catch (error) {
     console.error("[donaciones] no se pudo traer la suscripción del cobro", error);
+    return preapprovalId;
   }
 }
 
@@ -111,10 +116,10 @@ async function procesarCobroSuscripcion(authorizedPaymentId: string) {
   if (!paymentId) return;
 
   const mpStatus = cobro.payment?.status ?? "unknown";
-  if (cobro.preapproval_id) await asegurarSuscripcion(String(cobro.preapproval_id), "");
+  const idActual = cobro.preapproval_id ? await asegurarSuscripcion(String(cobro.preapproval_id), "") : null;
   await registrarCobroSuscripcion({
     paymentId: String(paymentId),
-    preapprovalId: cobro.preapproval_id ?? null,
+    preapprovalId: idActual,
     referencia: cobro.external_reference ?? null,
     estado: mapearEstado(mpStatus),
     mpStatus,

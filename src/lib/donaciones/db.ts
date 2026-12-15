@@ -535,7 +535,7 @@ export async function importarPagoHistorico(pago: {
       estado            = EXCLUDED.estado,
       mp_status         = EXCLUDED.mp_status,
       metodo_pago       = COALESCE(donaciones.metodo_pago, EXCLUDED.metodo_pago),
-      mp_preapproval_id = COALESCE(donaciones.mp_preapproval_id, EXCLUDED.mp_preapproval_id),
+      mp_preapproval_id = COALESCE(EXCLUDED.mp_preapproval_id, donaciones.mp_preapproval_id),
       -- Un nombre real le gana a "Sin nombre", nunca al revés.
       nombre            = CASE WHEN donaciones.nombre = 'Sin nombre' THEN EXCLUDED.nombre ELSE donaciones.nombre END,
       actualizado_en    = now()

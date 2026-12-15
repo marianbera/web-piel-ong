@@ -20,10 +20,11 @@
  * la suscripción (para los cobros mensuales) o el del titular de la tarjeta.
  * Las suscripciones no traen email: se completa con el de sus cobros.
  *
- * Suscripciones que la búsqueda no devuelve: la búsqueda de MP no lista las de
- * los planes de Padrinazgo del sitio anterior (de 2023), aunque sigan cobrando.
- * Por eso, cada cobro cuya suscripción no vino en la búsqueda se usa para traerla
- * por su id; si no, sus cobros quedarían en Donaciones sin su aporte mensual.
+ * Ids viejos: los cobros de las suscripciones de plan (Padrinazgo, 2023) traen
+ * un id de suscripción que no es el actual. Se le pregunta a MP por cada id que
+ * no vino en la búsqueda y el cobro se guarda con el id actual, así queda unido
+ * a su aporte mensual (y toma su nombre). Si resulta ser una suscripción que la
+ * búsqueda no devolvió, se importa también.
  *
  * Límite de MP: la búsqueda de pagos solo devuelve los últimos 12 meses. Lo
  * anterior hay que sacarlo de un reporte exportado desde el panel de MP.
@@ -118,26 +119,40 @@ async function traerSuscripciones(): Promise<Json[]> {
   return suscripciones;
 }
 
-/** Ids de suscripción que aparecen en los cobros pero no vinieron en la búsqueda. */
-async function traerSuscripcionesFaltantes(pagos: Json[], conocidas: Json[]): Promise<Json[]> {
+/**
+ * Resuelve los ids de suscripción de los cobros que no vinieron en la búsqueda.
+ *
+ * Los cobros de las suscripciones de plan (Padrinazgo, 2023) traen un id viejo:
+ * MP lo acepta en `/preapproval/{id}` pero devuelve la suscripción con su id
+ * actual, que suele ser una de las de la búsqueda. Devuelve la equivalencia
+ * id del cobro → id actual, y las suscripciones que de verdad no estaban.
+ */
+async function resolverSuscripciones(pagos: Json[], conocidas: Json[]) {
   const ids = new Set(conocidas.map((s) => String(s.id)));
-  const faltantes = [
+  const desconocidos = [
     ...new Set(
       pagos
         .map((p) => p.point_of_interaction?.transaction_data?.subscription_id)
-        .filter((id): id is string => Boolean(id) && !ids.has(String(id)))
+        .filter((id) => Boolean(id) && !ids.has(String(id)))
         .map(String)
     ),
   ];
-  const traidas: Json[] = [];
-  for (const id of faltantes) {
+  const equivalencias = new Map<string, string>();
+  const nuevas: Json[] = [];
+  for (const id of desconocidos) {
     try {
-      traidas.push(await mp(`/preapproval/${encodeURIComponent(id)}`));
+      const suscripcion = await mp(`/preapproval/${encodeURIComponent(id)}`);
+      const actual = String(suscripcion.id ?? id);
+      equivalencias.set(id, actual);
+      if (!ids.has(actual)) {
+        ids.add(actual);
+        nuevas.push(suscripcion);
+      }
     } catch (error) {
       console.warn(`  No se pudo traer una suscripción: ${error instanceof Error ? error.message : error}`);
     }
   }
-  return traidas;
+  return { equivalencias, nuevas, desconocidos: desconocidos.length };
 }
 
 const pesos = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
@@ -165,15 +180,18 @@ async function main() {
     (p) => (p.currency_id ?? "ARS") === "ARS" && !excluidos.has(p.operation_type)
   );
 
-  const faltantes = await traerSuscripcionesFaltantes(pagos, encontradas);
-  const suscripciones = [...encontradas, ...faltantes];
+  const { equivalencias, nuevas, desconocidos } = await resolverSuscripciones(pagos, encontradas);
+  const suscripciones = [...encontradas, ...nuevas];
 
   const nombrePorSuscripcion = new Map(
     suscripciones.map((s) => [String(s.id), nombreDe(s.payer_first_name, s.payer_last_name)])
   );
 
   const filas = pagos.map((p) => {
-    const preapprovalId: string | null = p.point_of_interaction?.transaction_data?.subscription_id ?? null;
+    const idDelCobro = p.point_of_interaction?.transaction_data?.subscription_id;
+    const preapprovalId: string | null = idDelCobro
+      ? (equivalencias.get(String(idDelCobro)) ?? String(idDelCobro))
+      : null;
     const mensual = Boolean(preapprovalId) || p.operation_type === "recurring_payment";
     const estado: EstadoDonacion = mapearEstado(p.status ?? "unknown");
     return {
@@ -223,7 +241,8 @@ async function main() {
 
   console.log("\n── Aportes mensuales (suscripciones)");
   console.log(`  En la búsqueda de MP:     ${encontradas.length}`);
-  console.log(`  Traídos por sus cobros:   ${faltantes.length} (la búsqueda no los lista, por ej. planes de Padrinazgo)`);
+  console.log(`  Ids viejos en los cobros: ${desconocidos} (se guardan con el id actual)`);
+  console.log(`  Que no estaban en la búsqueda: ${nuevas.length}`);
   console.log(`  Cobros mensuales sin id de suscripción: ${filas.filter((f) => f.frecuencia === "mensual" && !f.preapprovalId).length}`);
   console.log("  Por estado:", contar(suscripciones, (s) => mapearEstadoSuscripcion(s.status ?? "unknown")));
   console.log(`  Sin nombre / sin email:   ${suscripciones.filter((s) => nombreDe(s.payer_first_name, s.payer_last_name) === "Sin nombre").length} / ${suscripciones.filter((s) => !s.payer_email && !emailPorSuscripcion.has(String(s.id))).length}`);
