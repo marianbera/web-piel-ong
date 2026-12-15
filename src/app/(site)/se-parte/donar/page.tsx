@@ -13,6 +13,8 @@ import {
   datosBancarios,
   DONACION_UNICA_HABILITADA,
   donarContent,
+  MONTO_UNICO_MAXIMO,
+  MONTO_UNICO_MINIMO,
 } from "@/lib/content/donar";
 import { isMercadoPagoConfigured } from "@/lib/donaciones/mercadopago";
 
@@ -58,6 +60,7 @@ export default function DonarPage() {
               amountOptions={amountOptions}
               durationOptions={durationOptions}
               allowOneTime={DONACION_UNICA_HABILITADA}
+              customAmountRange={{ min: MONTO_UNICO_MINIMO, max: MONTO_UNICO_MAXIMO }}
               type="individual"
               submitLabel="Donar ahora"
               bajaMensualEmail={bajaAporteMensualEmail || undefined}

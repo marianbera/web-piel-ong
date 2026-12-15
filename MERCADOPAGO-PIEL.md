@@ -1,15 +1,17 @@
 # Donaciones con Mercado Pago
 
-**Modelo que pidió PIEL (noviembre 2026): todo mensual, con montos fijos.**
+**Modelo (diciembre 2026): aporte mensual con montos fijos, y donación por única vez con monto libre.**
 
 - **Aporte mensual** → Suscripciones de Mercado Pago (`preapproval` sin plan, con el
   Access Token). La persona elige **uno de tres montos fijos** —$3.000, $6.000 o
   $12.000 por mes— y **cuánto tiempo**: 6 meses, 12 meses o sin fecha de fin. No hay
   campo para escribir otro monto. Mercado Pago cobra solo cada mes y, si eligió una
   duración, la suscripción termina sola.
-- **Por única vez** → Checkout Pro. El código está completo pero **apagado**
-  (`DONACION_UNICA_HABILITADA = false` en `lib/content/donar.ts`).
-  TODO: confirmar con PIEL si la quieren o si es todo mensual.
+- **Por única vez** → Checkout Pro. **Activada** (`DONACION_UNICA_HABILITADA = true` en
+  `lib/content/donar.ts`). La persona elige uno de los mismos montos sugeridos o escribe
+  el suyo con **"Otro monto"**, entre `MONTO_UNICO_MINIMO` ($1.000) y
+  `MONTO_UNICO_MAXIMO` ($5.000.000). El servidor valida el mismo rango.
+  TODO(PIEL): confirmar el tope.
 - **Registro** de cada aporte y de cada cobro en `/panel/donaciones`.
 
 **Estado: el código está escrito, esperando credenciales, base y webhook.** Mientras
@@ -71,7 +73,7 @@ Dos caminos, explicados en `crearSuscripcion` (`lib/donaciones/mercadopago.ts`):
 - **Crear la suscripción por API con el plan**: MP exige tomar la tarjeta en el sitio con
   su SDK de JavaScript (`card_token_id`), y ahí sí hace falta la Public Key.
 
-## Cómo funciona el aporte por única vez (apagado)
+## Cómo funciona el aporte por única vez
 
 1. La persona completa nombre, email y monto
 2. El servidor registra la donación como **pendiente** y crea una *preferencia* de
@@ -168,7 +170,7 @@ Lista completa (panel, formularios) en `HANDOFF.md`.
 
 ## Cosas a resolver del lado de PIEL
 
-- **Donación por única vez:** ¿la quieren, o es todo mensual?
+- **Donación por única vez:** activada con monto libre. Confirmar mínimo y tope.
 - **Duraciones:** hoy 6 meses, 12 meses o sin fecha de fin. Confirmar cuáles ofrecer.
 - **Planes PADRINAZGO:** ver arriba.
 - **Comisiones:** Mercado Pago cobra un porcentaje por transacción; para organizaciones

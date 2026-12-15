@@ -16,6 +16,8 @@ interface DonationFormProps {
   durationOptions: DurationOption[];
   /** Si es `false`, todo es mensual y no se muestra el selector de modalidad. */
   allowOneTime: boolean;
+  /** Rango del monto libre de la donación única. Sin rango, solo los montos de la lista. */
+  customAmountRange?: { min: number; max: number };
   type: DonationType;
   submitLabel: string;
   bajaMensualEmail?: string;
@@ -25,6 +27,7 @@ export default function DonationForm({
   amountOptions,
   durationOptions,
   allowOneTime,
+  customAmountRange,
   type,
   submitLabel,
   bajaMensualEmail,
@@ -34,15 +37,27 @@ export default function DonationForm({
   const [selectedAmount, setSelectedAmount] = useState<number | null>(amountOptions[0]?.value ?? null);
   const [months, setMonths] = useState<number | null>(durationOptions[0]?.months ?? null);
   const [frequency, setFrequency] = useState<DonationFrequency>("mensual");
+  // "Otro monto" solo existe en la donación única: el mensual tiene montos fijos.
+  const [isCustom, setIsCustom] = useState(false);
+  const [customAmount, setCustomAmount] = useState("");
+  const usingCustom = isCustom && frequency === "unica" && Boolean(customAmountRange);
   const [status, setStatus] = useState<Status>("idle");
   const [errorMessage, setErrorMessage] = useState("");
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    const amount = selectedAmount;
+    const amount = usingCustom ? Number(customAmount) : selectedAmount;
     if (!amount) {
-      setErrorMessage("Elegí un monto.");
+      setErrorMessage(usingCustom ? "Escribí cuánto querés donar." : "Elegí un monto.");
+      setStatus("error");
+      return;
+    }
+    if (usingCustom && customAmountRange && (amount < customAmountRange.min || amount > customAmountRange.max)) {
+      const pesos = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
+      setErrorMessage(
+        `El monto tiene que estar entre ${pesos.format(customAmountRange.min)} y ${pesos.format(customAmountRange.max)}.`
+      );
       setStatus("error");
       return;
     }
@@ -87,13 +102,21 @@ export default function DonationForm({
       <AmountSelector
         options={amountOptions}
         selected={selectedAmount}
-        onSelect={setSelectedAmount}
+        onSelect={(value) => {
+          setSelectedAmount(value);
+          setIsCustom(false);
+        }}
         durations={durationOptions}
         selectedMonths={months}
         onMonthsChange={setMonths}
         frequency={frequency}
         onFrequencyChange={setFrequency}
         allowOneTime={allowOneTime}
+        customAmountRange={customAmountRange}
+        isCustom={usingCustom}
+        customAmount={customAmount}
+        onCustomSelect={() => setIsCustom(true)}
+        onCustomChange={setCustomAmount}
         bajaMensualEmail={bajaMensualEmail}
       />
 

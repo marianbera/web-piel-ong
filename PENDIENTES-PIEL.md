@@ -126,8 +126,9 @@ no tiene archivo, la tarjeta muestra el nombre.
 
 - **WhatsApp institucional:** `site.ts` tiene el placeholder `+54 9 11 0000-0000`. **Todos los CTA "por WhatsApp" dependen de esto.** Confirmar el número.
 - **Mercado Pago — integración escrita, falta la infraestructura.** Modelo pedido por PIEL
-  (nov. 2026): **todo mensual, con montos fijos** ($3.000 / $6.000 / $12.000, sin "otro
-  monto") y **duración** (6 meses, 12 meses o sin fecha de fin). Registro de todo en
+  (nov. 2026): **aporte mensual con montos fijos** ($3.000 / $6.000 / $12.000, sin "otro
+  monto") y **duración** (6 meses, 12 meses o sin fecha de fin). Desde dic. 2026 también
+  está la **donación por única vez**, con esos montos sugeridos o uno libre. Registro de todo en
   `/panel/donaciones`. Paso a paso en **`MERCADOPAGO-PIEL.md`**; la puesta en marcha en
   Azure, con las variables exactas, en **`HANDOFF.md`**. Falta:
   1. Crear la base **Azure Database for PostgreSQL** y cargar `DATABASE_URL`.
@@ -136,9 +137,9 @@ no tiene archivo, la tarjeta muestra el nombre.
      **Planes y suscripciones**, y cargar su clave secreta (`MP_WEBHOOK_SECRET`).
   4. Probar el recorrido completo (ver HANDOFF.md, sección 6).
   - **No se configura nada en Vercel:** el sitio se migra a Azure App Service.
-  - **A confirmar con PIEL:** si quieren también la **donación por única vez** (escrita y
-    apagada: `DONACION_UNICA_HABILITADA` en `lib/content/donar.ts`) y qué **duraciones**
-    ofrecer.
+  - **A confirmar con PIEL:** el mínimo y el tope del monto libre de la **donación por
+    única vez** (`MONTO_UNICO_MINIMO` / `MONTO_UNICO_MAXIMO` en `lib/content/donar.ts`) y
+    qué **duraciones** ofrecer en el mensual.
   - **Planes PADRINAZGO:** PIEL tiene planes creados en MP que hoy no se usan. Si quieren
     que las suscripciones nuevas entren en esos planes, hacen falta sus links
     (TODO en `crearSuscripcion`, `lib/donaciones/mercadopago.ts`).

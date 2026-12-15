@@ -32,7 +32,7 @@ export interface DonarPageContent {
   intro: string;
   paragraphs?: string[];
   image?: { src: string; alt: string; position?: string };
-  /** Montos fijos: la persona elige uno, no escribe el suyo. */
+  /** Montos del aporte mensual (fijos) y sugeridos para la donación única. */
   amountOptions: AmountOption[];
   durationOptions: DurationOption[];
 }

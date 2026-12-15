@@ -10,11 +10,17 @@ import {
   fechaFinSuscripcion,
   isMercadoPagoConfigured,
 } from "@/lib/donaciones/mercadopago";
-import { DONACION_UNICA_HABILITADA, donarContent } from "@/lib/content/donar";
+import {
+  DONACION_UNICA_HABILITADA,
+  MONTO_UNICO_MAXIMO,
+  MONTO_UNICO_MINIMO,
+  donarContent,
+} from "@/lib/content/donar";
 
 /**
- * Montos y duraciones permitidos: exactamente los del formulario. PIEL pidió
- * montos fijos, así que cualquier otro valor se rechaza acá, no solo en la UI.
+ * Montos y duraciones permitidos en el aporte mensual: exactamente los del
+ * formulario. PIEL pidió montos fijos, así que cualquier otro valor se rechaza
+ * acá, no solo en la UI. La donación única acepta además un monto libre.
  */
 const MONTOS_PERMITIDOS = new Set(donarContent.amountOptions.map((option) => option.value));
 const DURACIONES_PERMITIDAS = new Set(donarContent.durationOptions.map((option) => option.months));
@@ -64,8 +70,21 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
-  if (!MONTOS_PERMITIDOS.has(monto)) {
+  if (frecuencia === "mensual" && !MONTOS_PERMITIDOS.has(monto)) {
     return NextResponse.json({ error: "Elegí uno de los montos de la lista." }, { status: 400 });
+  }
+  if (
+    frecuencia === "unica" &&
+    !MONTOS_PERMITIDOS.has(monto) &&
+    !(Number.isInteger(monto) && monto >= MONTO_UNICO_MINIMO && monto <= MONTO_UNICO_MAXIMO)
+  ) {
+    const formato = new Intl.NumberFormat("es-AR");
+    return NextResponse.json(
+      {
+        error: `El monto tiene que ser un número entero entre $${formato.format(MONTO_UNICO_MINIMO)} y $${formato.format(MONTO_UNICO_MAXIMO)}.`,
+      },
+      { status: 400 }
+    );
   }
   if (frecuencia === "mensual" && !DURACIONES_PERMITIDAS.has(meses)) {
     return NextResponse.json({ error: "Elegí una de las duraciones de la lista." }, { status: 400 });

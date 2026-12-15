@@ -1,18 +1,28 @@
 import type { DonarPageContent } from "@/types/donation";
 
 /**
- * Modelo de donación que pidió PIEL (nov. 2026): todo MENSUAL, con montos FIJOS
- * —la persona elige uno, no escribe el suyo— y una duración (por ejemplo, $3.000
- * por mes durante 6 meses). Mercado Pago cobra solo cada mes hasta la fecha de fin.
+ * Modelo de donación (dic. 2026):
  *
- * El servidor (`api/donations/checkout`) solo acepta los montos y las duraciones
- * de esta lista: no alcanza con tocar el formulario para cobrar otro monto.
+ * - Aporte MENSUAL: montos FIJOS —la persona elige uno, no escribe el suyo— y
+ *   una duración (por ejemplo, $3.000 por mes durante 6 meses). Mercado Pago
+ *   cobra solo cada mes hasta la fecha de fin.
+ * - Donación POR ÚNICA VEZ: los mismos montos sugeridos, o el que la persona
+ *   quiera escribir, entre `MONTO_UNICO_MINIMO` y `MONTO_UNICO_MAXIMO`.
  *
- * TODO: confirmar con PIEL si quieren también la donación por única vez o si es
- * todo mensual. El código está completo (Checkout Pro): para mostrarla, poner esto
- * en `true` y vuelve el selector "Por única vez / Todos los meses".
+ * El servidor (`api/donations/checkout`) valida lo mismo: en el mensual solo
+ * acepta los montos y duraciones de esta lista, y en el único, un entero dentro
+ * del rango. No alcanza con tocar el formulario para cobrar otra cosa.
+ *
+ * Con `false` se oculta el selector "Por única vez / Todos los meses" y todo
+ * vuelve a ser mensual.
  */
-export const DONACION_UNICA_HABILITADA = false;
+export const DONACION_UNICA_HABILITADA = true;
+
+/** Límites del monto libre de la donación por única vez, en pesos. */
+export const MONTO_UNICO_MINIMO = 1000;
+// TODO(PIEL): confirmar el tope. Evita errores de tipeo (un cero de más) y montos
+// que Mercado Pago rechazaría igual; para donaciones mayores, la transferencia.
+export const MONTO_UNICO_MAXIMO = 5_000_000;
 
 export const donarContent: DonarPageContent = {
   header: {
@@ -20,7 +30,7 @@ export const donarContent: DonarPageContent = {
     subtitle: "Podés ayudar a devolver una sonrisa.",
   },
   intro:
-    "Cada colaboración ayuda a que **más niños accedan al tratamiento que necesitan**. Elegí cuánto querés aportar por mes y durante cuánto tiempo.",
+    "Cada colaboración ayuda a que **más niños accedan al tratamiento que necesitan**. Podés sumarte con un aporte mensual o hacer una donación por única vez, con el monto que elijas.",
   // El texto largo de la fuente 1.4 se movió al pie de la página: PIEL pidió que
   // los montos se vean de entrada, sin scrollear.
   paragraphs: [
@@ -34,7 +44,8 @@ export const donarContent: DonarPageContent = {
     alt: "Un nene sonriendo con un globo en la sala de espera de Asociación PIEL",
     position: "object-[center_30%]",
   },
-  // Montos fijos mensuales que definió PIEL. Sin campo de "otro monto".
+  // Montos fijos mensuales que definió PIEL. En el mensual no hay "otro monto";
+  // en la donación por única vez son sugerencias y se puede escribir otro.
   amountOptions: [
     { value: 3000, label: "$3.000" },
     { value: 6000, label: "$6.000" },

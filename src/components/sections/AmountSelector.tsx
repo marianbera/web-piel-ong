@@ -1,7 +1,7 @@
 import type { AmountOption, DonationFrequency, DurationOption } from "@/types/donation";
 
 interface AmountSelectorProps {
-  /** Montos fijos: no hay campo para escribir otro (pedido de PIEL). */
+  /** Montos fijos del aporte mensual; en la donación única son sugerencias. */
   options: AmountOption[];
   selected: number | null;
   onSelect: (value: number) => void;
@@ -13,6 +13,17 @@ interface AmountSelectorProps {
   onFrequencyChange: (value: DonationFrequency) => void;
   /** Muestra el selector "Por única vez / Todos los meses". Ver DONACION_UNICA_HABILITADA. */
   allowOneTime: boolean;
+  /**
+   * Rango del monto libre de la donación única. Sin rango, no se ofrece
+   * "Otro monto". En el aporte mensual nunca se ofrece: sus montos son fijos.
+   */
+  customAmountRange?: { min: number; max: number };
+  /** Si la persona eligió "Otro monto" en lugar de uno de la lista. */
+  isCustom: boolean;
+  /** Monto libre, solo dígitos. */
+  customAmount: string;
+  onCustomSelect: () => void;
+  onCustomChange: (digits: string) => void;
   /** Correo para dar de baja el aporte mensual. Vacío = solo se menciona Mercado Pago. */
   bajaMensualEmail?: string;
 }
@@ -27,6 +38,7 @@ const pesos = new Intl.NumberFormat("es-AR", {
   currency: "ARS",
   maximumFractionDigits: 0,
 });
+const miles = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
 
 /** Botón de opción con el mismo estilo para modalidad, monto y duración. */
 function optionClass(isActive: boolean) {
@@ -47,10 +59,23 @@ export default function AmountSelector({
   frequency,
   onFrequencyChange,
   allowOneTime,
+  customAmountRange,
+  isCustom,
+  customAmount,
+  onCustomSelect,
+  onCustomChange,
   bajaMensualEmail,
 }: AmountSelectorProps) {
   const suffix = FREQUENCIES.find((item) => item.value === frequency)!.suffix;
   const isMonthly = frequency === "mensual";
+  const allowCustom = !isMonthly && Boolean(customAmountRange);
+  const custom = Number(customAmount);
+  const customValid =
+    customAmountRange !== undefined &&
+    customAmount !== "" &&
+    custom >= customAmountRange.min &&
+    custom <= customAmountRange.max;
+  const oneTimeAmount = isCustom ? (customValid ? custom : null) : selected;
 
   return (
     <div>
@@ -83,9 +108,9 @@ export default function AmountSelector({
       <span className="block text-sm font-semibold text-piel-text">
         {isMonthly ? "Elegí tu aporte mensual" : "Elegí un monto"}
       </span>
-      <div className="mt-3 grid grid-cols-3 gap-3">
+      <div className={`mt-3 grid gap-3 ${allowCustom ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
         {options.map((option) => {
-          const isActive = selected === option.value;
+          const isActive = !(allowCustom && isCustom) && selected === option.value;
           return (
             <div key={option.value} className="flex flex-col items-center gap-1">
               <button
@@ -104,7 +129,68 @@ export default function AmountSelector({
             </div>
           );
         })}
+        {allowCustom && (
+          <div className="flex flex-col items-center gap-1">
+            <button
+              type="button"
+              onClick={onCustomSelect}
+              aria-pressed={isCustom}
+              aria-controls="donation-custom-amount"
+              className={optionClass(isCustom)}
+            >
+              Otro monto
+            </button>
+            <span aria-hidden className="text-xs text-piel-text/60">
+              el que elijas
+            </span>
+          </div>
+        )}
       </div>
+
+      {allowCustom && isCustom && customAmountRange && (
+        <div className="mt-5">
+          <label htmlFor="donation-custom-amount" className="block text-sm font-semibold text-piel-text">
+            ¿Cuánto querés donar?
+          </label>
+          <div className="relative mt-2 max-w-xs">
+            <span
+              aria-hidden
+              className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-piel-navy/60"
+            >
+              $
+            </span>
+            <input
+              id="donation-custom-amount"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              autoFocus
+              placeholder={miles.format(customAmountRange.min * 5)}
+              value={customAmount ? miles.format(Number(customAmount)) : ""}
+              // Solo dígitos: los puntos de miles se agregan solos al mostrarlo.
+              onChange={(e) => onCustomChange(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 9))}
+              aria-describedby="donation-custom-hint"
+              aria-invalid={customAmount !== "" && !customValid}
+              className="w-full rounded-full border-2 border-piel-navy/25 py-2.5 pl-9 pr-4 text-lg font-semibold tabular-nums text-piel-navy transition placeholder:font-normal placeholder:text-piel-text/35 focus:border-piel-navy focus:outline-none"
+            />
+          </div>
+          <p
+            id="donation-custom-hint"
+            className={`mt-2 text-xs ${
+              customAmount !== "" && !customValid ? "font-medium text-red-700" : "text-piel-text/60"
+            }`}
+          >
+            Desde {pesos.format(customAmountRange.min)} hasta {pesos.format(customAmountRange.max)}.
+          </p>
+        </div>
+      )}
+
+      {!isMonthly && oneTimeAmount !== null && (
+        <p aria-live="polite" className="mt-4 text-sm text-piel-text/80">
+          Vas a donar <strong>{pesos.format(oneTimeAmount)} por única vez</strong>. El pago se hace en
+          Mercado Pago, y no hace falta tener cuenta.
+        </p>
+      )}
 
       {isMonthly && (
         <>
