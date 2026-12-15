@@ -3,6 +3,7 @@ import {
   isDonationsDbConfigured,
   listarDonaciones,
   listarSuscripciones,
+  listarTransferencias,
   obtenerEstadisticas,
   obtenerResumen,
   type Agrupado,
@@ -12,6 +13,7 @@ import {
   type EstadoSuscripcion,
   type ResumenDonaciones,
   type Suscripcion,
+  type Transferencia,
 } from "@/lib/donaciones/db";
 import { isMercadoPagoConfigured } from "@/lib/donaciones/mercadopago";
 import { demoData, isDemoMode } from "@/lib/donaciones/demo";
@@ -20,6 +22,8 @@ import { TablaAportes, TablaDonaciones } from "@/components/panel/TablasDonacion
 import { nombreMedio, pesos } from "@/lib/donaciones/formato";
 import PanelHeader from "@/components/panel/PanelHeader";
 import RecargarDatos from "@/components/panel/RecargarDatos";
+import Transferencias from "@/components/panel/Transferencias";
+import { getDonarConfigAdmin } from "@/lib/admin/store";
 import {
   ColumnChart,
   HorizontalBars,
@@ -135,6 +139,7 @@ const SOLAPAS = [
   { clave: "resumen", nombre: "Resumen" },
   { clave: "donaciones", nombre: "Donaciones" },
   { clave: "aportes", nombre: "Aportes mensuales" },
+  { clave: "transferencias", nombre: "Transferencias" },
 ] as const;
 type Solapa = (typeof SOLAPAS)[number]["clave"];
 
@@ -198,6 +203,7 @@ export default async function PanelDonacionesPage({
 
   let donaciones: Donacion[] = [];
   let suscripciones: Suscripcion[] = [];
+  let transferencias: Transferencia[] = [];
   let resumen: ResumenDonaciones = {
     totalAprobadoMes: 0,
     cantidadAprobadaMes: 0,
@@ -215,11 +221,12 @@ export default async function PanelDonacionesPage({
   let error: string | null = null;
 
   if (demo) {
-    ({ donaciones, suscripciones, resumen, estadisticas: stats } = demoData());
+    ({ donaciones, suscripciones, transferencias, resumen, estadisticas: stats } = demoData());
   } else try {
-    [donaciones, suscripciones, resumen, stats] = await Promise.all([
+    [donaciones, suscripciones, transferencias, resumen, stats] = await Promise.all([
       listarDonaciones(),
       listarSuscripciones(),
+      listarTransferencias(),
       obtenerResumen(),
       obtenerEstadisticas(),
     ]);
@@ -227,6 +234,13 @@ export default async function PanelDonacionesPage({
     console.error("[panel] error leyendo donaciones", caught);
     error =
       "No se pudo leer la base de datos. Revisá DATABASE_URL en el App Service y que el firewall de la base permita la conexión desde Azure.";
+  }
+
+  // Solo hace falta en la solapa de transferencias: dice a qué cuenta llegan.
+  let cuentaDestino = "";
+  if (solapa === "transferencias") {
+    const { banco } = await getDonarConfigAdmin();
+    cuentaDestino = [banco.banco, banco.alias || (banco.cbu && `CBU ${banco.cbu}`)].filter(Boolean).join(" · ");
   }
 
   const totalesMes = stats.meses.map((m) => m.unica + m.mensual);
@@ -276,7 +290,11 @@ export default async function PanelDonacionesPage({
         <>
           <Solapas
             activa={solapa}
-            cantidades={{ donaciones: donaciones.length, aportes: suscripciones.length }}
+            cantidades={{
+              donaciones: donaciones.length,
+              aportes: suscripciones.length,
+              transferencias: transferencias.length,
+            }}
           />
 
           {solapa === "resumen" && (
@@ -322,7 +340,10 @@ export default async function PanelDonacionesPage({
 
               {/* Recaudación en el tiempo + medios de pago */}
               <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                <Card title="Recaudación de los últimos 12 meses" subtitle="Solo pagos aprobados, en pesos">
+                <Card
+                  title="Recaudación de los últimos 12 meses"
+                  subtitle="Pagos aprobados y transferencias cargadas, en pesos"
+                >
                   <ColumnChart
                     data={columnas}
                     series={[
@@ -331,7 +352,7 @@ export default async function PanelDonacionesPage({
                     ]}
                   />
                 </Card>
-                <Card title="Cómo pagan" subtitle="Monto aprobado por medio de pago">
+                <Card title="Cómo pagan" subtitle="Monto aprobado por medio de pago, con las transferencias">
                   <HorizontalBars
                     rows={stats.porMedio.slice(0, 7).map((m) => ({
                       label: nombreMedio(m.clave),
@@ -379,7 +400,7 @@ export default async function PanelDonacionesPage({
                     Cada pago registrado: quién donó, cuánto y con qué medio.
                   </p>
                 </div>
-                <ExportarExcel donaciones={donaciones} suscripciones={suscripciones} />
+                <ExportarExcel donaciones={donaciones} suscripciones={suscripciones} transferencias={transferencias} />
               </div>
 
               <TablaDonaciones donaciones={donaciones} />
@@ -404,10 +425,28 @@ export default async function PanelDonacionesPage({
                     actualiza sola.
                   </p>
                 </div>
-                <ExportarExcel donaciones={donaciones} suscripciones={suscripciones} />
+                <ExportarExcel donaciones={donaciones} suscripciones={suscripciones} transferencias={transferencias} />
               </div>
 
               <TablaAportes suscripciones={suscripciones} />
+            </>
+          )}
+
+          {solapa === "transferencias" && (
+            <>
+              <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <h2 className="text-2xl font-bold text-piel-navy">Transferencias</h2>
+                  <p className="mt-1 max-w-2xl text-sm text-piel-text/70">
+                    Las transferencias que llegan a la cuenta bancaria de PIEL. Mercado Pago no se
+                    entera de estas, así que se cargan a mano: cada una se suma al resumen como una
+                    donación aprobada, con medio de pago <strong>Transferencia bancaria</strong>.
+                  </p>
+                </div>
+                <ExportarExcel donaciones={donaciones} suscripciones={suscripciones} transferencias={transferencias} />
+              </div>
+
+              <Transferencias transferencias={transferencias} cuentaDestino={cuentaDestino} />
             </>
           )}
         </>

@@ -3,6 +3,7 @@ import type {
   EstadisticasDonaciones,
   ResumenDonaciones,
   Suscripcion,
+  Transferencia,
 } from "@/lib/donaciones/db";
 
 /**
@@ -62,6 +63,7 @@ export function demoData() {
     ],
     porMedio: [
       { clave: "account_money", cantidad: 92, monto: 1_780_000 },
+      { clave: "transferencia", cantidad: 6, monto: 1_120_000 },
       { clave: "visa", cantidad: 51, monto: 1_040_000 },
       { clave: "master", cantidad: 33, monto: 640_000 },
       { clave: "debvisa", cantidad: 24, monto: 410_000 },
@@ -119,5 +121,24 @@ export function demoData() {
     };
   });
 
-  return { resumen, estadisticas, donaciones, suscripciones };
+  const transferencias: Transferencia[] = Array.from({ length: 4 }, (_, i) => {
+    const dia = new Date(ahora.getTime() - i * 6 * 24 * 3600 * 1000);
+    return {
+      id: 50 - i,
+      creado_en: dia.toISOString(),
+      actualizado_en: dia.toISOString(),
+      fecha: dia.toISOString().slice(0, 10),
+      nombre: ["Ferretería Don Luis", "Ana Martínez", "Club de Leones", "Pablo Ríos"][i],
+      email: i % 2 === 0 ? "" : `transfer${i}@ejemplo.com`,
+      documento: ["30-71234567-8", "27-28111222-3", "", "20-33444555-6"][i],
+      monto: String([250000, 20000, 500000, 15000][i]),
+      moneda: "ARS",
+      frecuencia: i === 1 ? "mensual" : "unica",
+      banco_origen: ["Galicia", "Mercado Pago", "Nación", "Ualá"][i],
+      comprobante: `OP-${880000 + i}`,
+      notas: i === 0 ? "Donación por el aniversario del local" : "",
+    };
+  });
+
+  return { resumen, estadisticas, donaciones, suscripciones, transferencias };
 }

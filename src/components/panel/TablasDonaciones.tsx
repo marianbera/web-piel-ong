@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
-import type { Donacion, EstadoDonacion, EstadoSuscripcion, Suscripcion } from "@/lib/donaciones/db";
+import type {
+  Donacion,
+  EstadoDonacion,
+  EstadoSuscripcion,
+  Suscripcion,
+  Transferencia,
+} from "@/lib/donaciones/db";
 import {
   ESTADO_ESTILO,
   SUSCRIPCION_ESTILO,
@@ -12,7 +18,7 @@ import {
   pesos,
 } from "@/lib/donaciones/formato";
 import { SERIES } from "@/lib/donaciones/chartColors";
-import { inputClass } from "@/components/panel/ui";
+import { dangerButton, inputClass } from "@/components/panel/ui";
 
 // ---- Piezas comunes ----
 
@@ -617,6 +623,170 @@ export function TablaAportes({ suscripciones }: { suscripciones: Suscripcion[] }
       </div>
 
       <Paginacion {...paginacion} unidad="aportes" />
+    </>
+  );
+}
+
+// ---- Transferencias ----
+
+type ClaveTransferencia = "fecha" | "donante" | "monto" | "banco";
+const ORDEN_TRANSFERENCIAS: Orden<ClaveTransferencia> = { clave: "fecha", direccion: "desc" };
+
+/** "2026-12-15" → "15/12/2026". La fecha viene como texto para no correrse de día. */
+export const fechaDeTransferencia = (valor: string) => valor.split("-").reverse().join("/");
+
+export function TablaTransferencias({
+  transferencias,
+  onEditar,
+  onBorrar,
+  ocupada,
+}: {
+  transferencias: Transferencia[];
+  onEditar: (transferencia: Transferencia) => void;
+  onBorrar: (transferencia: Transferencia) => void;
+  /** Id de la fila que se está borrando: sus botones quedan deshabilitados. */
+  ocupada: number | null;
+}) {
+  const [busqueda, setBusqueda] = useState("");
+  const [frecuencia, setFrecuencia] = useState("");
+  const [orden, setOrden] = useState(ORDEN_TRANSFERENCIAS);
+
+  const filas = useMemo(() => {
+    const filtradas = transferencias.filter(
+      (t) =>
+        (!frecuencia || t.frecuencia === frecuencia) &&
+        coincide(busqueda, t.nombre, t.email, t.documento, t.comprobante, t.banco_origen, t.notas)
+    );
+    return ordenar(filtradas, orden, (t, clave) => {
+      switch (clave) {
+        case "fecha":
+          // Misma fecha: la cargada después va primero.
+          return `${t.fecha}-${String(t.id).padStart(12, "0")}`;
+        case "donante":
+          return t.nombre;
+        case "monto":
+          return Number(t.monto);
+        case "banco":
+          return t.banco_origen;
+      }
+    });
+  }, [transferencias, busqueda, frecuencia, orden]);
+
+  const { visibles, paginacion } = usePaginacion(filas, JSON.stringify([busqueda, frecuencia, orden]));
+
+  const hayFiltros = Boolean(busqueda || frecuencia);
+  const limpiar = () => {
+    setBusqueda("");
+    setFrecuencia("");
+  };
+
+  if (transferencias.length === 0) {
+    return (
+      <div className="glass mt-6 rounded-3xl border-dashed p-6">
+        <h2 className="font-semibold text-piel-navy">Todavía no hay transferencias cargadas</h2>
+        <p className="mt-2 text-sm text-piel-text/75">
+          Cuando llegue una transferencia a la cuenta del banco, cargala con el botón{" "}
+          <strong>Cargar transferencia</strong>: se suma sola al resumen de donaciones.
+        </p>
+      </div>
+    );
+  }
+
+  const enc = { orden, onOrden: setOrden };
+
+  return (
+    <>
+      <BarraFiltros mostrando={filas.length} total={transferencias.length} hayFiltros={hayFiltros} onLimpiar={limpiar}>
+        <Buscador valor={busqueda} onChange={setBusqueda} placeholder="Buscar por nombre, DNI/CUIT, banco o N° de operación" />
+        <Selector
+          etiqueta="Modalidad"
+          valor={frecuencia}
+          onChange={setFrecuencia}
+          opciones={[
+            { valor: "", nombre: "Todas las modalidades" },
+            { valor: "unica", nombre: "Única" },
+            { valor: "mensual", nombre: "Aporte mensual" },
+          ]}
+        />
+      </BarraFiltros>
+
+      <div className="glass mt-3 overflow-x-auto rounded-[1.75rem]">
+        <table className="w-full min-w-[60rem] text-left text-sm">
+          <thead className={theadClass}>
+            <tr>
+              <Encabezado clave="fecha" primero="desc" {...enc}>Acreditada</Encabezado>
+              <Encabezado clave="donante" {...enc}>Donante</Encabezado>
+              <Encabezado clave="monto" primero="desc" derecha {...enc}>Monto</Encabezado>
+              <th className="px-5 py-3.5 font-semibold">Modalidad</th>
+              <Encabezado clave="banco" {...enc}>Banco de origen</Encabezado>
+              <th className="px-5 py-3.5 font-semibold">N° de operación</th>
+              <th className="px-5 py-3.5 font-semibold">
+                <span className="sr-only">Acciones</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {filas.length === 0 && <SinResultados colSpan={7} />}
+            {visibles.map((t) => (
+              <tr key={t.id} className={filaClass}>
+                <td className="whitespace-nowrap px-5 py-3 tabular-nums text-piel-text/70">
+                  {fechaDeTransferencia(t.fecha)}
+                </td>
+                <td className="px-5 py-3">
+                  <span className="block font-medium text-piel-navy">{t.nombre}</span>
+                  {(t.email || t.documento) && (
+                    <span className="block text-xs text-piel-text/60">
+                      {[t.documento, t.email].filter(Boolean).join(" · ")}
+                    </span>
+                  )}
+                  {t.notas && (
+                    <span className="mt-0.5 block max-w-xs truncate text-xs italic text-piel-text/55" title={t.notas}>
+                      {t.notas}
+                    </span>
+                  )}
+                </td>
+                <td className="whitespace-nowrap px-5 py-3 text-right font-semibold tabular-nums text-piel-navy">
+                  {pesos.format(Number(t.monto))}
+                </td>
+                <td className="px-5 py-3 text-piel-text/70">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      aria-hidden
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: t.frecuencia === "mensual" ? SERIES.mensual : SERIES.unica }}
+                    />
+                    {t.frecuencia === "mensual" ? "Aporte mensual" : "Única"}
+                  </span>
+                </td>
+                <td className="px-5 py-3 text-piel-text/70">{t.banco_origen || "—"}</td>
+                <td className="px-5 py-3 font-mono text-xs text-piel-text/60">{t.comprobante || "—"}</td>
+                <td className="whitespace-nowrap px-5 py-3 text-right">
+                  <span className="inline-flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onEditar(t)}
+                      disabled={ocupada === t.id}
+                      className="inline-flex items-center justify-center rounded-full border border-piel-navy/15 bg-white/60 px-3 py-1.5 text-xs font-semibold text-piel-navy transition hover:bg-piel-navy hover:text-white disabled:opacity-40"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onBorrar(t)}
+                      disabled={ocupada === t.id}
+                      className={`${dangerButton} disabled:opacity-40`}
+                    >
+                      {ocupada === t.id ? "Borrando…" : "Borrar"}
+                    </button>
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <Paginacion {...paginacion} unidad="transferencias" />
     </>
   );
 }

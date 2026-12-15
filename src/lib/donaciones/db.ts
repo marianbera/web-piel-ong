@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { MEDIO_TRANSFERENCIA, type DatosTransferencia } from "@/lib/donaciones/transferencias";
 
 /**
  * Registro de donaciones, en Azure Database for PostgreSQL.
@@ -16,6 +17,8 @@ import { Pool } from "pg";
  *   aporte mensual suma una fila por cada cobro del mes.
  * - `suscripciones`: quién tiene un aporte mensual y en qué estado está. No
  *   suma plata por sí misma: la plata son sus cobros, en `donaciones`.
+ * - `transferencias`: las transferencias bancarias que el equipo carga a mano
+ *   desde el panel. Ya llegaron a la cuenta, así que cuentan como aprobadas.
  */
 
 export type EstadoDonacion = "pendiente" | "aprobada" | "rechazada" | "devuelta";
@@ -40,6 +43,23 @@ export interface Donacion {
   origen: string | null;
   /** Solo en los cobros de un aporte mensual: la suscripción que los generó. */
   mp_preapproval_id: string | null;
+}
+
+export interface Transferencia {
+  id: number;
+  creado_en: string;
+  actualizado_en: string;
+  /** Día en que se acreditó, "AAAA-MM-DD". */
+  fecha: string;
+  nombre: string;
+  email: string;
+  documento: string;
+  monto: string;
+  moneda: string;
+  frecuencia: FrecuenciaDonacion;
+  banco_origen: string;
+  comprobante: string;
+  notas: string;
 }
 
 export interface Suscripcion {
@@ -176,6 +196,26 @@ function ensureSchema() {
       // Agregadas con los aportes de duración fija (nov. 2026): cubren bases ya creadas.
       await sql`ALTER TABLE suscripciones ADD COLUMN IF NOT EXISTS meses INTEGER`;
       await sql`ALTER TABLE suscripciones ADD COLUMN IF NOT EXISTS fin TIMESTAMPTZ`;
+
+      // Agregada en dic. 2026: transferencias cargadas a mano desde el panel.
+      await sql`
+        CREATE TABLE IF NOT EXISTS transferencias (
+          id             BIGSERIAL PRIMARY KEY,
+          creado_en      TIMESTAMPTZ   NOT NULL DEFAULT now(),
+          actualizado_en TIMESTAMPTZ   NOT NULL DEFAULT now(),
+          fecha          DATE          NOT NULL,
+          nombre         TEXT          NOT NULL,
+          email          TEXT          NOT NULL DEFAULT '',
+          documento      TEXT          NOT NULL DEFAULT '',
+          monto          NUMERIC(12,2) NOT NULL CHECK (monto > 0),
+          moneda         TEXT          NOT NULL DEFAULT 'ARS',
+          frecuencia     TEXT          NOT NULL DEFAULT 'unica',
+          banco_origen   TEXT          NOT NULL DEFAULT '',
+          comprobante    TEXT          NOT NULL DEFAULT '',
+          notas          TEXT          NOT NULL DEFAULT ''
+        )
+      `;
+      await sql`CREATE INDEX IF NOT EXISTS transferencias_fecha_idx ON transferencias (fecha DESC)`;
     })().catch((error) => {
       // Si falla, se reintenta en la próxima llamada en vez de quedar cacheado en error.
       schemaReady = null;
@@ -389,6 +429,86 @@ export async function esReferenciaDeSuscripcion(referencia: string) {
   return filas.length > 0;
 }
 
+/* ── Transferencias cargadas a mano ────────────────────────────────────────── */
+
+/**
+ * La fecha se lee como texto: `pg` convierte DATE a un Date a medianoche de la
+ * zona del servidor, y al mostrarlo en otra zona puede correrse un día.
+ */
+export async function listarTransferencias(): Promise<Transferencia[]> {
+  await ensureSchema();
+  const sql = client();
+  const filas = await sql`
+    SELECT id, creado_en, actualizado_en, to_char(fecha, 'YYYY-MM-DD') AS fecha, nombre, email,
+      documento, monto, moneda, frecuencia, banco_origen, comprobante, notas
+    FROM transferencias
+    ORDER BY transferencias.fecha DESC, id DESC
+  `;
+  return filas as unknown as Transferencia[];
+}
+
+/**
+ * ¿Ya hay otra transferencia con este número de operación? Evita cargar dos
+ * veces la misma plata. Sin número no se puede saber, así que no se frena.
+ */
+export async function comprobanteRepetido(comprobante: string, exceptoId: number | null) {
+  if (!comprobante) return false;
+  await ensureSchema();
+  const sql = client();
+  const filas = await sql`
+    SELECT 1 FROM transferencias
+    WHERE lower(comprobante) = lower(${comprobante}) AND id <> ${exceptoId ?? 0}
+    LIMIT 1
+  `;
+  return filas.length > 0;
+}
+
+export async function crearTransferencia(datos: DatosTransferencia) {
+  await ensureSchema();
+  const sql = client();
+  const [fila] = await sql`
+    INSERT INTO transferencias (
+      fecha, nombre, email, documento, monto, frecuencia, banco_origen, comprobante, notas
+    )
+    VALUES (
+      ${datos.fecha}, ${datos.nombre}, ${datos.email}, ${datos.documento}, ${datos.monto},
+      ${datos.frecuencia}, ${datos.banco_origen}, ${datos.comprobante}, ${datos.notas}
+    )
+    RETURNING id
+  `;
+  return Number(fila.id);
+}
+
+/** Corrige una transferencia ya cargada. Devuelve false si no existe. */
+export async function actualizarTransferencia(id: number, datos: DatosTransferencia) {
+  await ensureSchema();
+  const sql = client();
+  const filas = await sql`
+    UPDATE transferencias SET
+      fecha          = ${datos.fecha},
+      nombre         = ${datos.nombre},
+      email          = ${datos.email},
+      documento      = ${datos.documento},
+      monto          = ${datos.monto},
+      frecuencia     = ${datos.frecuencia},
+      banco_origen   = ${datos.banco_origen},
+      comprobante    = ${datos.comprobante},
+      notas          = ${datos.notas},
+      actualizado_en = now()
+    WHERE id = ${id}
+    RETURNING id
+  `;
+  return filas.length > 0;
+}
+
+/** Borra una transferencia cargada por error. Devuelve false si no existe. */
+export async function borrarTransferencia(id: number) {
+  await ensureSchema();
+  const sql = client();
+  const filas = await sql`DELETE FROM transferencias WHERE id = ${id} RETURNING id`;
+  return filas.length > 0;
+}
+
 /* ── Importación del historial de Mercado Pago ────────────────────────────── */
 
 /**
@@ -524,6 +644,10 @@ export async function cerrarConexion() {
  * y la duración elegidos, pero si la persona cierra MP sin pagar nunca reciben
  * un id y no aparecen. Un pago en efectivo o transferencia sin acreditar sí
  * tiene id: se ve como "pendiente", que es lo que es.
+ *
+ * Las transferencias cargadas a mano (tabla `transferencias`) se suman a los
+ * totales, al gráfico por mes, a los estados y a los medios de pago, como
+ * pagos aprobados.
  */
 
 export interface ResumenDonaciones {
@@ -540,7 +664,7 @@ export interface ResumenDonaciones {
 export async function obtenerResumen(): Promise<ResumenDonaciones> {
   await ensureSchema();
   const sql = client();
-  const [[fila], [mensual]] = await Promise.all([
+  const [[fila], [mensual], [transferido]] = await Promise.all([
     sql`
       SELECT
         COALESCE(SUM(monto) FILTER (
@@ -559,12 +683,19 @@ export async function obtenerResumen(): Promise<ResumenDonaciones> {
       FROM suscripciones
       WHERE estado = 'activa'
     `,
+    sql`
+      SELECT
+        COALESCE(SUM(monto) FILTER (WHERE fecha >= date_trunc('month', now())::date), 0) AS total_mes,
+        COUNT(*) FILTER (WHERE fecha >= date_trunc('month', now())::date) AS cantidad_mes,
+        COALESCE(SUM(monto), 0) AS total_historico
+      FROM transferencias
+    `,
   ]);
 
   return {
-    totalAprobadoMes: Number(fila.total_mes),
-    cantidadAprobadaMes: Number(fila.cantidad_mes),
-    totalAprobadoHistorico: Number(fila.total_historico),
+    totalAprobadoMes: Number(fila.total_mes) + Number(transferido.total_mes),
+    cantidadAprobadaMes: Number(fila.cantidad_mes) + Number(transferido.cantidad_mes),
+    totalAprobadoHistorico: Number(fila.total_historico) + Number(transferido.total_historico),
     cantidadPendiente: Number(fila.pendientes),
     suscripcionesActivas: Number(mensual.activas),
     aporteMensualActivo: Number(mensual.monto_activo),
@@ -619,10 +750,13 @@ export async function obtenerEstadisticas(): Promise<EstadisticasDonaciones> {
         date_trunc('month', now()),
         interval '1 month'
       ) AS m(mes)
-      LEFT JOIN donaciones d
-        ON d.estado = 'aprobada'
-        AND d.creado_en >= m.mes
-        AND d.creado_en < m.mes + interval '1 month'
+      LEFT JOIN (
+        SELECT id, creado_en AS cuando, monto, frecuencia FROM donaciones WHERE estado = 'aprobada'
+        UNION ALL
+        SELECT id, fecha::timestamptz, monto, frecuencia FROM transferencias
+      ) d
+        ON d.cuando >= m.mes
+        AND d.cuando < m.mes + interval '1 month'
       GROUP BY m.mes
       ORDER BY m.mes
     `,
@@ -635,12 +769,21 @@ export async function obtenerEstadisticas(): Promise<EstadisticasDonaciones> {
     `,
     sql`
       SELECT estado AS clave, COUNT(*) AS cantidad, COALESCE(SUM(monto), 0) AS monto
-      FROM donaciones WHERE mp_payment_id IS NOT NULL GROUP BY estado
+      FROM (
+        SELECT estado, monto FROM donaciones WHERE mp_payment_id IS NOT NULL
+        UNION ALL
+        SELECT 'aprobada', monto FROM transferencias
+      ) t
+      GROUP BY estado
     `,
     sql`
-      SELECT COALESCE(NULLIF(metodo_pago, ''), 'sin_dato') AS clave,
-        COUNT(*) AS cantidad, COALESCE(SUM(monto), 0) AS monto
-      FROM donaciones WHERE estado = 'aprobada'
+      SELECT clave, COUNT(*) AS cantidad, COALESCE(SUM(monto), 0) AS monto
+      FROM (
+        SELECT COALESCE(NULLIF(metodo_pago, ''), 'sin_dato') AS clave, monto
+        FROM donaciones WHERE estado = 'aprobada'
+        UNION ALL
+        SELECT ${MEDIO_TRANSFERENCIA}::text, monto FROM transferencias
+      ) t
       GROUP BY 1 ORDER BY 3 DESC
     `,
     sql`

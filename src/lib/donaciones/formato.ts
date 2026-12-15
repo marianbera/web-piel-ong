@@ -50,6 +50,7 @@ const MEDIOS: Record<string, string> = {
   pagofacil: "Pago Fácil",
   cvu: "Transferencia (CVU)",
   bank_transfer: "Transferencia",
+  transferencia: "Transferencia bancaria",
   sin_dato: "Sin dato",
 };
 export const nombreMedio = (clave: string) =>

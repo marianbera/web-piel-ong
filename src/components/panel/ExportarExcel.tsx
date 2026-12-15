@@ -1,6 +1,6 @@
 "use client";
 
-import type { Donacion, Suscripcion } from "@/lib/donaciones/db";
+import type { Donacion, Suscripcion, Transferencia } from "@/lib/donaciones/db";
 import { modalidad, nombreMedio } from "@/lib/donaciones/formato";
 import { crearXlsx, type Hoja } from "@/lib/xlsx";
 import { secondaryButton } from "@/components/panel/ui";
@@ -68,16 +68,57 @@ function hojaAportes(suscripciones: Suscripcion[]): Hoja {
   };
 }
 
-/** Descarga un Excel con dos solapas: donaciones y aportes mensuales. */
+/** "2026-12-15" → fecha a mediodía UTC, para que Excel no la corra de día. */
+const aDia = (valor: string) => new Date(`${valor}T12:00:00Z`);
+
+function hojaTransferencias(transferencias: Transferencia[]): Hoja {
+  return {
+    nombre: "Transferencias",
+    columnas: [
+      { titulo: "Acreditada", ancho: 13 },
+      { titulo: "Nombre", ancho: 26 },
+      { titulo: "DNI o CUIT", ancho: 16 },
+      { titulo: "Email", ancho: 30 },
+      { titulo: "Monto", ancho: 13, formato: "moneda" },
+      { titulo: "Moneda", ancho: 9 },
+      { titulo: "Modalidad", ancho: 15 },
+      { titulo: "Medio de pago", ancho: 22 },
+      { titulo: "Banco de origen", ancho: 20 },
+      { titulo: "N° de operación", ancho: 22 },
+      { titulo: "Notas", ancho: 40 },
+    ],
+    filas: transferencias.map((t) => [
+      aDia(t.fecha),
+      t.nombre,
+      t.documento,
+      t.email,
+      Number(t.monto),
+      t.moneda,
+      t.frecuencia === "mensual" ? "Aporte mensual" : "Única",
+      "Transferencia bancaria",
+      t.banco_origen,
+      t.comprobante,
+      t.notas,
+    ]),
+  };
+}
+
+/** Descarga un Excel con tres solapas: donaciones, aportes mensuales y transferencias. */
 export default function ExportarExcel({
   donaciones,
   suscripciones,
+  transferencias,
 }: {
   donaciones: Donacion[];
   suscripciones: Suscripcion[];
+  transferencias: Transferencia[];
 }) {
   const descargar = () => {
-    const archivo = crearXlsx([hojaDonaciones(donaciones), hojaAportes(suscripciones)]);
+    const archivo = crearXlsx([
+      hojaDonaciones(donaciones),
+      hojaAportes(suscripciones),
+      hojaTransferencias(transferencias),
+    ]);
     const url = URL.createObjectURL(archivo);
     const enlace = document.createElement("a");
     enlace.href = url;
