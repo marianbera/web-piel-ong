@@ -233,3 +233,64 @@ export function suscripcionDelPago(pago: Awaited<ReturnType<typeof obtenerPago>>
     esRecurrente: Boolean(preapprovalId) || pago.operation_type === "recurring_payment",
   };
 }
+
+/* ── Suscripciones de Mercado Pago → nuestra tabla ────────────────────────── */
+
+/** "JUAN PÉREZ" → "Juan Pérez" (MP manda los titulares de tarjeta en mayúsculas). */
+const capitalizar = (texto: string) =>
+  texto.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, sep: string, letra: string) => sep + letra.toUpperCase());
+
+/** Une las partes de un nombre que vienen de MP; "Sin nombre" si no hay ninguna. */
+export const nombreDe = (...partes: unknown[]) => {
+  const nombre = partes.filter((p) => typeof p === "string" && p.trim()).join(" ").trim();
+  return nombre ? capitalizar(nombre) : "Sin nombre";
+};
+
+function mesesEntre(inicio?: string, fin?: string) {
+  if (!inicio || !fin) return null;
+  const dias = (new Date(fin).getTime() - new Date(inicio).getTime()) / 86_400_000;
+  return dias > 0 ? Math.max(1, Math.round(dias / 30.44)) : null;
+}
+
+/**
+ * Lo que devuelve MP de una suscripción, con los campos que usamos. Es más laxo
+ * que el tipo del SDK porque también lo usa el script de importación, que lee
+ * la API directo, y porque el SDK no tipa el nombre del pagador.
+ */
+export interface SuscripcionMP {
+  id?: string | number;
+  external_reference?: string | null;
+  date_created?: string;
+  status?: string;
+  payer_email?: string | null;
+  payer_first_name?: string | null;
+  payer_last_name?: string | null;
+  auto_recurring?: {
+    transaction_amount?: number;
+    currency_id?: string;
+    start_date?: string;
+    end_date?: string;
+  };
+}
+
+/**
+ * Pasa una suscripción de MP al formato de `guardarSuscripcionDeMP`.
+ * `emailAlternativo`: MP no siempre informa el email de la suscripción, pero sí
+ * el de sus cobros.
+ */
+export function datosDeSuscripcion(s: SuscripcionMP, preapprovalId: string, emailAlternativo = "") {
+  const monto = s.auto_recurring?.transaction_amount;
+  return {
+    preapprovalId: String(s.id ?? preapprovalId),
+    referencia: s.external_reference || null,
+    creadoEn: s.date_created ?? new Date().toISOString(),
+    nombre: nombreDe(s.payer_first_name, s.payer_last_name),
+    email: s.payer_email || emailAlternativo,
+    monto: typeof monto === "number" ? monto : null,
+    moneda: s.auto_recurring?.currency_id ?? "ARS",
+    estado: mapearEstadoSuscripcion(s.status ?? "unknown"),
+    mpStatus: s.status ?? "unknown",
+    meses: mesesEntre(s.auto_recurring?.start_date, s.auto_recurring?.end_date),
+    fin: s.auto_recurring?.end_date ?? null,
+  };
+}

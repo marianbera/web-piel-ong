@@ -324,49 +324,12 @@ export async function crearSuscripcionPendiente(datos: {
   `;
 }
 
-/**
- * Aplica el estado de una suscripción (alta, pausa, baja) que informa Mercado Pago.
- * Idempotente, igual que los pagos. Se busca por nuestra referencia y, si no
- * está, por el id de la suscripción; si no aparece por ninguno, se inserta.
- */
-export async function registrarEstadoSuscripcion(datos: {
-  referencia: string | null;
-  preapprovalId: string;
-  estado: EstadoSuscripcion;
-  mpStatus: string;
-  /** `null` si MP no lo informa: se conserva el que ya estaba. */
-  monto: number | null;
-  email: string;
-}) {
+/** ¿Ya tenemos registrada esta suscripción de MP? */
+export async function existeSuscripcion(preapprovalId: string) {
   await ensureSchema();
   const sql = client();
-
-  const actualizadas = await sql`
-    UPDATE suscripciones SET
-      estado            = ${datos.estado},
-      mp_preapproval_id = ${datos.preapprovalId},
-      mp_status         = ${datos.mpStatus},
-      monto             = COALESCE(${datos.monto}, monto),
-      actualizado_en    = now()
-    WHERE referencia = ${datos.referencia ?? ""} OR mp_preapproval_id = ${datos.preapprovalId}
-    RETURNING id
-  `;
-  if (actualizadas.length > 0) return;
-
-  await sql`
-    INSERT INTO suscripciones (
-      nombre, email, monto, estado, referencia, mp_preapproval_id, mp_status, origen
-    )
-    VALUES (
-      'Sin nombre', ${datos.email}, ${datos.monto ?? 0}, ${datos.estado},
-      ${datos.referencia ?? `mp-${datos.preapprovalId}`}, ${datos.preapprovalId},
-      ${datos.mpStatus}, 'mercadopago'
-    )
-    ON CONFLICT (mp_preapproval_id) DO UPDATE SET
-      estado         = EXCLUDED.estado,
-      mp_status      = EXCLUDED.mp_status,
-      actualizado_en = now()
-  `;
+  const filas = await sql`SELECT 1 FROM suscripciones WHERE mp_preapproval_id = ${preapprovalId} LIMIT 1`;
+  return filas.length > 0;
 }
 
 /**
@@ -394,9 +357,12 @@ export async function registrarCobroSuscripcion(cobro: {
   const sql = client();
 
   // Nombre y email los dejó la persona en el formulario: se toman de su suscripción.
+  // Primero por el id de MP. Por referencia solo si no hay otra cosa: las
+  // suscripciones de un mismo plan de MP comparten referencia.
   const [suscripcion] = await sql`
     SELECT nombre, email, origen, mp_preapproval_id FROM suscripciones
     WHERE mp_preapproval_id = ${cobro.preapprovalId ?? ""} OR referencia = ${cobro.referencia ?? ""}
+    ORDER BY (mp_preapproval_id = ${cobro.preapprovalId ?? ""}) DESC NULLS LAST
     LIMIT 1
   `;
   const preapprovalId = cobro.preapprovalId ?? suscripcion?.mp_preapproval_id ?? null;
@@ -577,25 +543,30 @@ export async function importarPagoHistorico(pago: {
 }
 
 /**
- * Carga una suscripción vieja de Mercado Pago, con su fecha de alta. Idempotente.
+ * Guarda una suscripción de Mercado Pago tal como está en MP: alta, cambio de
+ * estado o una suscripción que no teníamos (con su fecha de alta, nombre y
+ * duración). La usan el webhook y el script de importación. Idempotente.
  *
  * Se identifica solo por el id de MP: las suscripciones de un mismo plan de MP
  * (Padrinazgo) comparten `external_reference`, así que buscar por ella fusionaría
  * suscripciones distintas en una sola.
  */
-export async function importarSuscripcionHistorica(datos: {
+export async function guardarSuscripcionDeMP(datos: {
   preapprovalId: string;
   /** `external_reference`: solo se usa para completar un aporte pendiente del sitio sin id de MP. */
   referencia: string | null;
   creadoEn: string;
   nombre: string;
   email: string;
-  monto: number;
+  /** `null` si MP no lo informa: se conserva el que ya estaba. */
+  monto: number | null;
   moneda: string;
   estado: EstadoSuscripcion;
   mpStatus: string;
   meses: number | null;
   fin: string | null;
+  /** Solo para las que se insertan: "mercadopago" (webhook) o "importado-mp" (script). */
+  origen?: string;
 }) {
   await ensureSchema();
   const sql = client();
@@ -605,8 +576,9 @@ export async function importarSuscripcionHistorica(datos: {
       estado            = ${datos.estado},
       mp_preapproval_id = ${datos.preapprovalId},
       mp_status         = ${datos.mpStatus},
-      monto             = ${datos.monto},
+      monto             = COALESCE(${datos.monto}, monto),
       nombre            = CASE WHEN nombre = 'Sin nombre' THEN ${datos.nombre} ELSE nombre END,
+      email             = CASE WHEN email = '' THEN ${datos.email} ELSE email END,
       actualizado_en    = now()
     WHERE mp_preapproval_id = ${datos.preapprovalId}
       -- Aporte iniciado desde este sitio que todavía no tiene id de MP. Las referencias
@@ -622,10 +594,14 @@ export async function importarSuscripcionHistorica(datos: {
       mp_preapproval_id, mp_status, origen, meses, fin
     )
     VALUES (
-      ${datos.creadoEn}, now(), ${datos.nombre}, ${datos.email}, ${datos.monto}, ${datos.moneda},
+      ${datos.creadoEn}, now(), ${datos.nombre}, ${datos.email}, ${datos.monto ?? 0}, ${datos.moneda},
       ${datos.estado}, ${`mp-${datos.preapprovalId}`}, ${datos.preapprovalId},
-      ${datos.mpStatus}, 'importado-mp', ${datos.meses}, ${datos.fin}
+      ${datos.mpStatus}, ${datos.origen ?? "importado-mp"}, ${datos.meses}, ${datos.fin}
     )
+    ON CONFLICT (mp_preapproval_id) DO UPDATE SET
+      estado         = EXCLUDED.estado,
+      mp_status      = EXCLUDED.mp_status,
+      actualizado_en = now()
   `;
 }
 

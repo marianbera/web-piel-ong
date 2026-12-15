@@ -20,6 +20,11 @@
  * la suscripción (para los cobros mensuales) o el del titular de la tarjeta.
  * Las suscripciones no traen email: se completa con el de sus cobros.
  *
+ * Suscripciones que la búsqueda no devuelve: la búsqueda de MP no lista las de
+ * los planes de Padrinazgo del sitio anterior (de 2023), aunque sigan cobrando.
+ * Por eso, cada cobro cuya suscripción no vino en la búsqueda se usa para traerla
+ * por su id; si no, sus cobros quedarían en Donaciones sin su aporte mensual.
+ *
  * Límite de MP: la búsqueda de pagos solo devuelve los últimos 12 meses. Lo
  * anterior hay que sacarlo de un reporte exportado desde el panel de MP.
  *
@@ -32,10 +37,15 @@ import { resolve } from "node:path";
 import {
   cerrarConexion,
   importarPagoHistorico,
-  importarSuscripcionHistorica,
+  guardarSuscripcionDeMP,
   type EstadoDonacion,
 } from "../src/lib/donaciones/db";
-import { mapearEstado, mapearEstadoSuscripcion } from "../src/lib/donaciones/mercadopago";
+import {
+  datosDeSuscripcion,
+  mapearEstado,
+  mapearEstadoSuscripcion,
+  nombreDe,
+} from "../src/lib/donaciones/mercadopago";
 
 process.loadEnvFile(resolve(process.cwd(), ".env.local"));
 
@@ -108,19 +118,26 @@ async function traerSuscripciones(): Promise<Json[]> {
   return suscripciones;
 }
 
-/** "JUAN PÉREZ" → "Juan Pérez" (los titulares de tarjeta vienen en mayúsculas). */
-const capitalizar = (texto: string) =>
-  texto.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, sep: string, letra: string) => sep + letra.toUpperCase());
-
-const nombreDe = (...partes: unknown[]) => {
-  const nombre = partes.filter((p) => typeof p === "string" && p.trim()).join(" ").trim();
-  return nombre ? capitalizar(nombre) : "Sin nombre";
-};
-
-function mesesEntre(inicio?: string, fin?: string) {
-  if (!inicio || !fin) return null;
-  const dias = (new Date(fin).getTime() - new Date(inicio).getTime()) / 86_400_000;
-  return dias > 0 ? Math.max(1, Math.round(dias / 30.44)) : null;
+/** Ids de suscripción que aparecen en los cobros pero no vinieron en la búsqueda. */
+async function traerSuscripcionesFaltantes(pagos: Json[], conocidas: Json[]): Promise<Json[]> {
+  const ids = new Set(conocidas.map((s) => String(s.id)));
+  const faltantes = [
+    ...new Set(
+      pagos
+        .map((p) => p.point_of_interaction?.transaction_data?.subscription_id)
+        .filter((id): id is string => Boolean(id) && !ids.has(String(id)))
+        .map(String)
+    ),
+  ];
+  const traidas: Json[] = [];
+  for (const id of faltantes) {
+    try {
+      traidas.push(await mp(`/preapproval/${encodeURIComponent(id)}`));
+    } catch (error) {
+      console.warn(`  No se pudo traer una suscripción: ${error instanceof Error ? error.message : error}`);
+    }
+  }
+  return traidas;
 }
 
 const pesos = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
@@ -140,13 +157,16 @@ async function main() {
 
   const cuenta = await mp("/users/me");
   const todosLosPagos = await traerPagos();
-  const suscripciones = await traerSuscripciones();
+  const encontradas = await traerSuscripciones();
 
   // Solo lo que cobró la cuenta de PIEL, en pesos, sin los tipos excluidos.
   const cobrados = todosLosPagos.filter((p) => String(p.collector_id) === String(cuenta.id));
   const pagos = cobrados.filter(
     (p) => (p.currency_id ?? "ARS") === "ARS" && !excluidos.has(p.operation_type)
   );
+
+  const faltantes = await traerSuscripcionesFaltantes(pagos, encontradas);
+  const suscripciones = [...encontradas, ...faltantes];
 
   const nombrePorSuscripcion = new Map(
     suscripciones.map((s) => [String(s.id), nombreDe(s.payer_first_name, s.payer_last_name)])
@@ -202,7 +222,9 @@ async function main() {
   for (const f of filas) if (f.preapprovalId && f.email) emailPorSuscripcion.set(f.preapprovalId, f.email);
 
   console.log("\n── Aportes mensuales (suscripciones)");
-  console.log(`  Encontrados en MP:        ${suscripciones.length}`);
+  console.log(`  En la búsqueda de MP:     ${encontradas.length}`);
+  console.log(`  Traídos por sus cobros:   ${faltantes.length} (la búsqueda no los lista, por ej. planes de Padrinazgo)`);
+  console.log(`  Cobros mensuales sin id de suscripción: ${filas.filter((f) => f.frecuencia === "mensual" && !f.preapprovalId).length}`);
   console.log("  Por estado:", contar(suscripciones, (s) => mapearEstadoSuscripcion(s.status ?? "unknown")));
   console.log(`  Sin nombre / sin email:   ${suscripciones.filter((s) => nombreDe(s.payer_first_name, s.payer_last_name) === "Sin nombre").length} / ${suscripciones.filter((s) => !s.payer_email && !emailPorSuscripcion.has(String(s.id))).length}`);
 
@@ -214,18 +236,9 @@ async function main() {
   console.log("\nEscribiendo…");
   let hechos = 0;
   for (const s of suscripciones) {
-    await importarSuscripcionHistorica({
-      preapprovalId: String(s.id),
-      referencia: s.external_reference || null,
-      creadoEn: s.date_created,
-      nombre: nombreDe(s.payer_first_name, s.payer_last_name),
-      email: s.payer_email || emailPorSuscripcion.get(String(s.id)) || "",
-      monto: Number(s.auto_recurring?.transaction_amount ?? 0),
-      moneda: s.auto_recurring?.currency_id ?? "ARS",
-      estado: mapearEstadoSuscripcion(s.status ?? "unknown"),
-      mpStatus: s.status ?? "unknown",
-      meses: mesesEntre(s.auto_recurring?.start_date, s.auto_recurring?.end_date),
-      fin: s.auto_recurring?.end_date ?? null,
+    await guardarSuscripcionDeMP({
+      ...datosDeSuscripcion(s, String(s.id), emailPorSuscripcion.get(String(s.id)) ?? ""),
+      origen: "importado-mp",
     });
     process.stdout.write(`\r  suscripciones: ${++hechos}/${suscripciones.length}   `);
   }

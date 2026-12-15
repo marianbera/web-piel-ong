@@ -2,13 +2,14 @@ import { NextResponse } from "next/server";
 import { WebhookSignatureValidator } from "mercadopago";
 import {
   esReferenciaDeSuscripcion,
+  existeSuscripcion,
+  guardarSuscripcionDeMP,
   registrarCobroSuscripcion,
-  registrarEstadoSuscripcion,
   registrarResultadoPago,
 } from "@/lib/donaciones/db";
 import {
+  datosDeSuscripcion,
   mapearEstado,
-  mapearEstadoSuscripcion,
   obtenerCobroSuscripcion,
   obtenerPago,
   obtenerSuscripcion,
@@ -35,6 +36,10 @@ import {
  * En todos los casos se consulta el estado actual a la API de MP en vez de
  * confiar en el cuerpo de la notificación: si los avisos llegan desordenados,
  * igual queda registrado el último estado real.
+ *
+ * Si llega un cobro de una suscripción que no tenemos (por ejemplo, una de los
+ * planes de Padrinazgo del sitio anterior, que la búsqueda de MP no devuelve),
+ * se trae de MP y se registra antes del cobro, así aparece en Aportes mensuales.
  */
 
 /** Ventana de tolerancia del timestamp, contra reenvíos de notificaciones viejas. */
@@ -64,25 +69,37 @@ async function procesarPago(paymentId: string) {
     esRecurrente || (referencia !== null && (await esReferenciaDeSuscripcion(referencia)));
 
   if (esMensual) {
+    if (preapprovalId) await asegurarSuscripcion(String(preapprovalId), datos.email);
     await registrarCobroSuscripcion({ ...datos, preapprovalId, referencia });
   } else {
     await registrarResultadoPago({ ...datos, referencia });
   }
 }
 
-async function procesarSuscripcion(preapprovalId: string) {
+/** Trae la suscripción de MP y la guarda (alta, cambio de estado o una que no teníamos). */
+async function guardarSuscripcion(preapprovalId: string, emailAlternativo = "") {
   const suscripcion = await obtenerSuscripcion(preapprovalId);
-  const mpStatus = suscripcion.status ?? "unknown";
-  const monto = suscripcion.auto_recurring?.transaction_amount;
-
-  await registrarEstadoSuscripcion({
-    referencia: suscripcion.external_reference ?? null,
-    preapprovalId: String(suscripcion.id ?? preapprovalId),
-    estado: mapearEstadoSuscripcion(mpStatus),
-    mpStatus,
-    monto: typeof monto === "number" ? monto : null,
-    email: suscripcion.payer_email ?? "",
+  await guardarSuscripcionDeMP({
+    ...datosDeSuscripcion(suscripcion, preapprovalId, emailAlternativo),
+    origen: "mercadopago",
   });
+}
+
+async function procesarSuscripcion(preapprovalId: string) {
+  await guardarSuscripcion(preapprovalId);
+}
+
+/**
+ * Antes de registrar un cobro mensual: si su suscripción no está en la base, se
+ * trae de MP. Si eso falla, el cobro se registra igual (la plata no se pierde)
+ * y se reintenta con el cobro del mes siguiente.
+ */
+async function asegurarSuscripcion(preapprovalId: string, emailDelCobro: string) {
+  try {
+    if (!(await existeSuscripcion(preapprovalId))) await guardarSuscripcion(preapprovalId, emailDelCobro);
+  } catch (error) {
+    console.error("[donaciones] no se pudo traer la suscripción del cobro", error);
+  }
 }
 
 async function procesarCobroSuscripcion(authorizedPaymentId: string) {
@@ -94,6 +111,7 @@ async function procesarCobroSuscripcion(authorizedPaymentId: string) {
   if (!paymentId) return;
 
   const mpStatus = cobro.payment?.status ?? "unknown";
+  if (cobro.preapproval_id) await asegurarSuscripcion(String(cobro.preapproval_id), "");
   await registrarCobroSuscripcion({
     paymentId: String(paymentId),
     preapprovalId: cobro.preapproval_id ?? null,
