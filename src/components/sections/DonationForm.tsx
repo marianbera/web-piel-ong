@@ -51,9 +51,11 @@ export default function DonationForm({
   const [errorMessage, setErrorMessage] = useState("");
 
   // Monto que se muestra en el botón. El número del paso "Tus datos" sigue a los
-  // pasos del selector: modalidad (si hay), monto y duración (solo en el mensual).
+  // pasos del selector: modalidad (si hay), monto y duración (solo en el mensual,
+  // y solo si hay más de una para elegir).
   const buttonAmount = usingCustom ? Number(customAmount) || null : selectedAmount;
-  const dataStep = (allowOneTime ? 1 : 0) + 1 + (frequency === "mensual" ? 1 : 0) + 1;
+  const showDuration = frequency === "mensual" && durationOptions.length > 1;
+  const dataStep = (allowOneTime ? 1 : 0) + 1 + (showDuration ? 1 : 0) + 1;
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

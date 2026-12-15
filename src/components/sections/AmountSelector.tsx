@@ -225,7 +225,7 @@ export default function AmountSelector({
         )}
       </div>
 
-      {isMonthly && (
+      {isMonthly && durations.length > 1 && (
         <div>
           <StepLabel n={++step}>¿Durante cuánto tiempo?</StepLabel>
           <div className={`${segmentTrack} grid-cols-3`}>

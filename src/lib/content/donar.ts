@@ -3,9 +3,9 @@ import type { DonarPageContent } from "@/types/donation";
 /**
  * Modelo de donación (dic. 2026):
  *
- * - Aporte MENSUAL: montos FIJOS —la persona elige uno, no escribe el suyo— y
- *   una duración (por ejemplo, $3.000 por mes durante 6 meses). Mercado Pago
- *   cobra solo cada mes hasta la fecha de fin.
+ * - Aporte MENSUAL: montos FIJOS —la persona elige uno, no escribe el suyo—,
+ *   siempre sin fecha de fin. Mercado Pago cobra solo cada mes hasta que la
+ *   persona lo da de baja.
  * - Donación POR ÚNICA VEZ: los mismos montos sugeridos, o el que la persona
  *   quiera escribir, entre `MONTO_UNICO_MINIMO` y `MONTO_UNICO_MAXIMO`.
  *
@@ -47,16 +47,13 @@ export const donarContent: DonarPageContent = {
   // Montos fijos mensuales que definió PIEL. En el mensual no hay "otro monto";
   // en la donación por única vez son sugerencias y se puede escribir otro.
   amountOptions: [
-    { value: 3000, label: "$3.000" },
-    { value: 6000, label: "$6.000" },
-    { value: 12000, label: "$12.000" },
+    { value: 5000, label: "$5.000" },
+    { value: 10000, label: "$10.000" },
+    { value: 15000, label: "$15.000" },
   ],
-  // PIEL dio el ejemplo de 6 meses. TODO: confirmar con PIEL qué duraciones ofrecer.
-  durationOptions: [
-    { months: 6, label: "6 meses" },
-    { months: 12, label: "12 meses" },
-    { months: null, label: "Sin fecha de fin" },
-  ],
+  // PIEL pidió que todos los aportes mensuales sean sin fecha de fin. Con una
+  // sola opción, el formulario no muestra el selector de duración.
+  durationOptions: [{ months: null, label: "Sin fecha de fin" }],
 };
 
 /**
