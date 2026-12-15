@@ -19,7 +19,16 @@ import { isMercadoPagoConfigured } from "@/lib/donaciones/mercadopago";
 import { demoData, isDemoMode } from "@/lib/donaciones/demo";
 import ExportarExcel from "@/components/panel/ExportarExcel";
 import { TablaAportes, TablaDonaciones } from "@/components/panel/TablasDonaciones";
-import { nombreMedio, pesos } from "@/lib/donaciones/formato";
+import { diaLocal, nombreMedio, pesos } from "@/lib/donaciones/formato";
+import {
+  esMes,
+  etiquetaRango,
+  mesesConDatos,
+  rangoDelFiltro,
+  type FiltroFecha,
+} from "@/lib/donaciones/periodo";
+import { resumenDelPeriodo } from "@/lib/donaciones/resumenPeriodo";
+import PeriodoResumen from "@/components/panel/PeriodoResumen";
 import PanelHeader from "@/components/panel/PanelHeader";
 import RecargarDatos from "@/components/panel/RecargarDatos";
 import Transferencias from "@/components/panel/Transferencias";
@@ -112,9 +121,18 @@ function StatTile({ label, value, hint }: { label: string; value: string; hint?:
   );
 }
 
-function Delta({ actual, anterior }: { actual: number; anterior: number }) {
+function Delta({
+  actual,
+  anterior,
+  nombre = "el mes anterior",
+}: {
+  actual: number;
+  anterior: number;
+  /** Con qué se compara: "el mes anterior", "los 30 días anteriores". */
+  nombre?: string;
+}) {
   if (anterior === 0) {
-    return <span className="text-sm text-white/60">Sin recaudación el mes anterior para comparar</span>;
+    return <span className="text-sm text-white/60">Sin recaudación en {nombre} para comparar</span>;
   }
   const cambio = (actual - anterior) / anterior;
   const sube = cambio >= 0;
@@ -129,7 +147,7 @@ function Delta({ actual, anterior }: { actual: number; anterior: number }) {
         {sube ? "+" : "−"}
         {Math.abs(Math.round(cambio * 100))}%
       </span>
-      vs. el mes anterior ({pesos.format(anterior)})
+      vs. {nombre} ({pesos.format(anterior)})
     </span>
   );
 }
@@ -181,10 +199,16 @@ function Solapas({ activa, cantidades }: { activa: Solapa; cantidades: Partial<R
 export default async function PanelDonacionesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; periodo?: string; desde?: string; hasta?: string }>;
 }) {
-  const { tab } = await searchParams;
+  const { tab, periodo, desde, hasta } = await searchParams;
   const solapa: Solapa = SOLAPAS.some((s) => s.clave === tab) ? (tab as Solapa) : "resumen";
+  // Período del resumen: un mes (?periodo=AAAA-MM) o un rango (?periodo=rango&desde=&hasta=).
+  const filtroResumen: FiltroFecha =
+    periodo === "rango"
+      ? { mes: "rango", desde: desde ?? "", hasta: hasta ?? "" }
+      : { mes: esMes(periodo) ? periodo : "", desde: "", hasta: "" };
+  const rangoResumen = rangoDelFiltro(filtroResumen);
 
   const demo = isDemoMode();
   if (!demo && !isDonationsDbConfigured()) {
@@ -248,17 +272,95 @@ export default async function PanelDonacionesPage({
     resumen.cantidadAprobadaMes > 0 ? resumen.totalAprobadoMes / resumen.cantidadAprobadaMes : 0;
   const anual = totalesMes.reduce((a, b) => a + b, 0);
 
-  const columnas = stats.meses.map((m) => ({
+  const notaCantidad = (n: number) => `${n} ${n === 1 ? "donación aprobada" : "donaciones aprobadas"}`;
+  let columnas = stats.meses.map((m) => ({
     label: mesCorto.format(fechaDeMes(m.mes)).replace(".", ""),
     fullLabel: mesLargo.format(fechaDeMes(m.mes)),
     values: [m.unica, m.mensual],
-    note: `${m.cantidad} ${m.cantidad === 1 ? "donación aprobada" : "donaciones aprobadas"}`,
+    note: notaCantidad(m.cantidad),
   }));
-  const altas = stats.meses.map((m) => ({
+  let altas = stats.meses.map((m) => ({
     label: mesCorto.format(fechaDeMes(m.mes)).replace(".", ""),
     fullLabel: mesLargo.format(fechaDeMes(m.mes)),
     values: [m.altasSuscripcion],
   }));
+
+  // Lo que muestra el resumen: por defecto, este mes y los últimos 12; con un
+  // período elegido, todo se calcula para ese período.
+  const meses = solapa === "resumen" ? mesesConDatos([
+    ...donaciones.map((d) => diaLocal(d.creado_en)),
+    ...suscripciones.map((s) => diaLocal(s.creado_en)),
+    ...transferencias.map((t) => t.fecha),
+  ]) : [];
+  const vista = {
+    titulo: "Recaudado este mes",
+    total: resumen.totalAprobadoMes,
+    anterior: mesAnterior,
+    nombreAnterior: "el mes anterior",
+    pieEtiqueta: "Últimos 12 meses",
+    pieValor: anual,
+    tendencia: totalesMes,
+    cantidad: resumen.cantidadAprobadaMes,
+    cantidadEtiqueta: "Donaciones este mes",
+    cantidadPista: "Aprobadas",
+    promedio: ticketPromedio,
+    promedioPista: "Este mes",
+    cuartaEtiqueta: "Total histórico",
+    cuartaValor: pesos.format(resumen.totalAprobadoHistorico),
+    cuartaPista: `${resumen.cantidadPendiente} ${resumen.cantidadPendiente === 1 ? "pago pendiente" : "pagos pendientes"}`,
+    graficoTitulo: "Recaudación de los últimos 12 meses",
+    graficoEtiquetas: 1,
+    porMedio: stats.porMedio,
+    porEstado: stats.porEstado,
+    estadoSubtitulo: "Todas las registradas",
+    suscripcionesPorEstado: stats.suscripcionesPorEstado,
+    aportesSubtitulo: "Personas suscriptas, por estado",
+    altasSubtitulo: "Altas por mes",
+    altasEtiquetas: 3,
+    periodo: "Mes",
+  };
+
+  if (solapa === "resumen" && rangoResumen) {
+    const r = resumenDelPeriodo(rangoResumen, donaciones, transferencias, suscripciones);
+    const etiqueta = etiquetaRango(r.rango);
+    const cada = Math.max(1, Math.ceil(r.tramos.length / (r.porDia ? 8 : 12)));
+    columnas = r.tramos.map((t) => ({
+      label: t.label,
+      fullLabel: t.fullLabel,
+      values: [t.unica, t.mensual],
+      note: notaCantidad(t.cantidad),
+    }));
+    altas = r.tramos.map((t) => ({ label: t.label, fullLabel: t.fullLabel, values: [t.altas] }));
+    Object.assign(vista, {
+      titulo: `Recaudado ${etiqueta}`,
+      total: r.total,
+      anterior: r.totalAnterior,
+      nombreAnterior: r.nombreAnterior,
+      pieEtiqueta: "Total histórico",
+      pieValor: resumen.totalAprobadoHistorico,
+      tendencia: r.tramos.map((t) => t.unica + t.mensual),
+      cantidad: r.cantidad,
+      cantidadEtiqueta: "Donaciones del período",
+      cantidadPista: r.pendientes
+        ? `Aprobadas · ${r.pendientes} ${r.pendientes === 1 ? "pendiente" : "pendientes"}`
+        : "Aprobadas",
+      promedio: r.cantidad > 0 ? r.total / r.cantidad : 0,
+      promedioPista: "En el período",
+      cuartaEtiqueta: "Nuevos aportes mensuales",
+      cuartaValor: String(r.altas),
+      cuartaPista: r.altas ? `Suman ${pesos.format(r.montoAltas)} por mes` : "Ninguno en el período",
+      graficoTitulo: `Recaudación ${r.porDia ? "por día" : "por mes"}, ${etiqueta}`,
+      graficoEtiquetas: cada,
+      porMedio: r.porMedio,
+      porEstado: r.porEstado,
+      estadoSubtitulo: `Registradas ${etiqueta}`,
+      suscripcionesPorEstado: r.altasPorEstado,
+      aportesSubtitulo: "Dados de alta en el período, por estado actual",
+      altasSubtitulo: r.porDia ? "Altas por día" : "Altas por mes",
+      altasEtiquetas: Math.max(cada, r.porDia ? 3 : 1),
+      periodo: r.porDia ? "Día" : "Mes",
+    });
+  }
 
   return (
     <>
@@ -298,49 +400,51 @@ export default async function PanelDonacionesPage({
 
           {solapa === "resumen" && (
             <>
+              <PeriodoResumen
+                key={JSON.stringify(filtroResumen)}
+                inicial={filtroResumen}
+                meses={meses}
+              />
+
               {/* Cifra principal + indicadores */}
               <div className="mt-6 grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
                 <section className="glass-dark relative overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-piel-navy/90 via-piel-navy/80 to-[#2b74b6]/70 p-6 text-white sm:p-8">
                   <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-[#c2477a]/30 blur-3xl" />
                   <div aria-hidden className="pointer-events-none absolute -bottom-28 left-10 h-64 w-64 rounded-full bg-piel-blue-soft/25 blur-3xl" />
                   <div className="relative">
-                    <p className="text-sm font-medium text-white/70">Recaudado este mes</p>
+                    <p className="text-sm font-medium text-white/70">{vista.titulo}</p>
                     <p className="mt-2 text-5xl font-semibold tracking-tight sm:text-6xl">
-                      {pesos.format(resumen.totalAprobadoMes)}
+                      {pesos.format(vista.total)}
                     </p>
                     <div className="mt-4">
-                      <Delta actual={resumen.totalAprobadoMes} anterior={mesAnterior} />
+                      <Delta actual={vista.total} anterior={vista.anterior} nombre={vista.nombreAnterior} />
                     </div>
                     <div className="mt-8 flex items-end justify-between gap-6">
                       <div>
-                        <p className="text-xs text-white/55">Últimos 12 meses</p>
-                        <p className="text-lg font-semibold">{pesos.format(anual)}</p>
+                        <p className="text-xs text-white/55">{vista.pieEtiqueta}</p>
+                        <p className="text-lg font-semibold">{pesos.format(vista.pieValor)}</p>
                       </div>
-                      <Sparkline values={totalesMes} className="h-14 w-full max-w-xs" />
+                      <Sparkline values={vista.tendencia} className="h-14 w-full max-w-xs" />
                     </div>
                   </div>
                 </section>
 
                 <ul className="grid grid-cols-2 gap-4">
-                  <StatTile label="Donaciones este mes" value={String(resumen.cantidadAprobadaMes)} hint="Aprobadas" />
-                  <StatTile label="Donación promedio" value={pesos.format(ticketPromedio)} hint="Este mes" />
+                  <StatTile label={vista.cantidadEtiqueta} value={String(vista.cantidad)} hint={vista.cantidadPista} />
+                  <StatTile label="Donación promedio" value={pesos.format(vista.promedio)} hint={vista.promedioPista} />
                   <StatTile
                     label="Aportes mensuales activos"
                     value={String(resumen.suscripcionesActivas)}
                     hint={`Suman ${pesos.format(resumen.aporteMensualActivo)} por mes`}
                   />
-                  <StatTile
-                    label="Total histórico"
-                    value={pesos.format(resumen.totalAprobadoHistorico)}
-                    hint={`${resumen.cantidadPendiente} ${resumen.cantidadPendiente === 1 ? "pago pendiente" : "pagos pendientes"}`}
-                  />
+                  <StatTile label={vista.cuartaEtiqueta} value={vista.cuartaValor} hint={vista.cuartaPista} />
                 </ul>
               </div>
 
               {/* Recaudación en el tiempo + medios de pago */}
               <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 <Card
-                  title="Recaudación de los últimos 12 meses"
+                  title={vista.graficoTitulo}
                   subtitle="Pagos aprobados y transferencias cargadas, en pesos"
                 >
                   <ColumnChart
@@ -349,11 +453,13 @@ export default async function PanelDonacionesPage({
                       { name: "Donación única", color: SERIES.unica },
                       { name: "Aporte mensual", color: SERIES.mensual },
                     ]}
+                    labelEvery={vista.graficoEtiquetas}
+                    periodLabel={vista.periodo}
                   />
                 </Card>
                 <Card title="Cómo pagan" subtitle="Monto aprobado por medio de pago, con las transferencias">
                   <HorizontalBars
-                    rows={stats.porMedio.slice(0, 7).map((m) => ({
+                    rows={vista.porMedio.slice(0, 7).map((m) => ({
                       label: nombreMedio(m.clave),
                       note: `${m.cantidad} ${m.cantidad === 1 ? "pago" : "pagos"}`,
                       value: m.monto,
@@ -364,25 +470,26 @@ export default async function PanelDonacionesPage({
 
               {/* Estados */}
               <div className="mt-4 grid gap-4 lg:grid-cols-3">
-                <Card title="Estado de las donaciones" subtitle="Todas las registradas">
+                <Card title="Estado de las donaciones" subtitle={vista.estadoSubtitulo}>
                   <SegmentedBar
-                    parts={partes(ESTADOS_DONACION, stats.porEstado, true)}
+                    parts={partes(ESTADOS_DONACION, vista.porEstado, true)}
                     unit={["donación", "donaciones"]}
                   />
                 </Card>
-                <Card title="Aportes mensuales" subtitle="Personas suscriptas, por estado">
+                <Card title="Aportes mensuales" subtitle={vista.aportesSubtitulo}>
                   <SegmentedBar
-                    parts={partes(ESTADOS_SUSCRIPCION, stats.suscripcionesPorEstado, false)}
+                    parts={partes(ESTADOS_SUSCRIPCION, vista.suscripcionesPorEstado, false)}
                     unit={["aporte", "aportes"]}
                   />
                 </Card>
-                <Card title="Nuevos aportes mensuales" subtitle="Altas por mes">
+                <Card title="Nuevos aportes mensuales" subtitle={vista.altasSubtitulo}>
                   <ColumnChart
                     data={altas}
                     series={[{ name: "Altas", color: SERIES.mensual }]}
                     unit={["alta", "altas"]}
                     height="h-36"
-                    labelEvery={3}
+                    labelEvery={vista.altasEtiquetas}
+                    periodLabel={vista.periodo}
                     totalLabel="Altas"
                   />
                 </Card>

@@ -51,6 +51,37 @@ export const SCHEMAS: Record<Exclude<CollectionName, "equipo" | "hero">, Collect
     ],
   },
 
+  historias: {
+    title: "Historias reales",
+    description:
+      "Testimonios de familias que pasaron por PIEL. En la página se muestran uno debajo del otro, alternando el lado de la foto.",
+    addLabel: "Agregar historia",
+    titleKey: "name",
+    publicHref: "/historias",
+    fields: [
+      {
+        key: "photo",
+        label: "Foto",
+        type: "image",
+        help: "Hace falta autorización de uso de imagen de la familia.",
+      },
+      {
+        key: "name",
+        label: "Título",
+        type: "text",
+        optional: true,
+        placeholder: "Familia Gómez · Martina",
+      },
+      {
+        key: "text",
+        label: "Historia",
+        type: "textarea",
+        placeholder: "El relato de la familia…",
+        help: "Dejá una línea en blanco para separar párrafos. Lo que va entre **dos asteriscos** se muestra en negrita.",
+      },
+    ],
+  },
+
   logos: {
     title: "Logos",
     description: "Organizaciones que colaboran y empresas que acompañan a PIEL.",

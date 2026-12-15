@@ -162,7 +162,7 @@ export default async function DonarPage() {
             </ul>
 
             <div>
-              <ul className="mt-6 flex flex-wrap gap-2 text-xs font-medium text-piel-navy/80">
+              <ul className="mt-6 flex flex-wrap justify-center gap-2 text-xs font-medium text-piel-navy/80">
                 <li className="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1.5 ring-1 ring-piel-navy/5">
                   <ShieldIcon aria-hidden className="h-4 w-4 text-piel-blue" />
                   Pago seguro con Mercado Pago

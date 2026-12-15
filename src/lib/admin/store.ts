@@ -35,11 +35,7 @@ import type {
  */
 
 /** Ruta del JSON de cada colección dentro del contenedor. */
-/**
- * Las historias ya no se editan desde el panel, pero la página pública sigue
- * mostrando lo que se haya guardado antes.
- */
-type BlobName = CollectionName | "historias" | "donar";
+type BlobName = CollectionName | "donar";
 
 const blobPath = (name: BlobName) => `contenido/${name}.json`;
 
@@ -222,6 +218,8 @@ export async function getCollection(name: CollectionName) {
       return getTeamGroupsAdmin();
     case "prensa":
       return read<AdminPressItem[]>("prensa", seedPrensa);
+    case "historias":
+      return read<AdminStory[]>("historias", []);
     case "logos":
       return read<AdminLogo[]>("logos", seedLogos);
     case "premios":

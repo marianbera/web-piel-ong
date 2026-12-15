@@ -29,6 +29,19 @@ export const fechaCorta = (valor: Date) => {
   return `${partes.day} ${partes.month.replace(".", "")} ${partes.year}`;
 };
 
+const diaIso = new Intl.DateTimeFormat("en-CA", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  timeZone: ZONA,
+});
+
+/** "2026-12-15": el día en Argentina de un instante, para filtrar por fecha. */
+export const diaLocal = (valor: Date | string) => {
+  const p = Object.fromEntries(diaIso.formatToParts(new Date(valor)).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+};
+
 /** "18:05": la hora de las tablas, en 24 horas. */
 export const hora24 = new Intl.DateTimeFormat("es-AR", {
   hour: "2-digit",

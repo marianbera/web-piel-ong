@@ -72,6 +72,7 @@ export function ColumnChart({
   height = "h-60",
   totalLabel = "Total",
   labelEvery = 1,
+  periodLabel = "Mes",
 }: {
   data: ColumnDatum[];
   series: Serie[];
@@ -81,6 +82,8 @@ export function ColumnChart({
   totalLabel?: string;
   /** En gráficos angostos, mostrar una de cada N etiquetas del eje X (siempre la última). */
   labelEvery?: number;
+  /** Encabezado de la primera columna en la vista de tabla ("Mes", "Día"). */
+  periodLabel?: string;
 }) {
   // Los formateadores se arman acá: desde un componente de servidor no se pueden
   // pasar funciones como props.
@@ -123,7 +126,7 @@ export function ColumnChart({
           <table className="w-full text-left text-sm">
             <thead className="text-xs text-piel-text/55">
               <tr>
-                <th className="py-2 pr-4 font-semibold">Mes</th>
+                <th className="py-2 pr-4 font-semibold">{periodLabel}</th>
                 {series.length > 1 &&
                   series.map((s) => (
                     <th key={s.name} className="py-2 pr-4 text-right font-semibold">

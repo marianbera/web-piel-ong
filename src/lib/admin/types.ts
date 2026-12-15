@@ -27,8 +27,10 @@ export interface AdminPressItem {
 
 export interface AdminStory {
   id: string;
-  name: string;
+  /** Título opcional de la historia (por ejemplo, el nombre de la familia). */
+  name?: string;
   text: string;
+  /** URL de la foto (Azure Blob o `public/`). */
   photo?: string;
 }
 
@@ -109,6 +111,7 @@ export const COLLECTIONS = [
   "hero",
   "equipo",
   "prensa",
+  "historias",
   "logos",
   "premios",
   "obras-sociales",

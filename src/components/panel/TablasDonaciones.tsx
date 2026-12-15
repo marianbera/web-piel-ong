@@ -12,6 +12,7 @@ import type {
 import {
   ESTADO_ESTILO,
   SUSCRIPCION_ESTILO,
+  diaLocal,
   fechaCorta,
   hora24,
   modalidad,
@@ -20,6 +21,14 @@ import {
 } from "@/lib/donaciones/formato";
 import { SERIES } from "@/lib/donaciones/chartColors";
 import { dangerButton, inputClass } from "@/components/panel/ui";
+import FiltroFechaCampos from "@/components/panel/FiltroFecha";
+import {
+  SIN_FILTRO_FECHA,
+  enRango,
+  mesesConDatos,
+  rangoDelFiltro,
+  type FiltroFecha,
+} from "@/lib/donaciones/periodo";
 
 // ---- Piezas comunes ----
 
@@ -174,6 +183,23 @@ function SinResultados({ colSpan }: { colSpan: number }) {
       </td>
     </tr>
   );
+}
+
+/**
+ * Filtro por mes o por rango de fechas. `dias` son los días ("AAAA-MM-DD") de
+ * todas las filas: de ahí salen los meses que ofrece el desplegable.
+ */
+function useFiltroFecha(dias: string[]) {
+  const [filtro, setFiltro] = useState<FiltroFecha>(SIN_FILTRO_FECHA);
+  const meses = useMemo(() => mesesConDatos(dias), [dias]);
+  const rango = useMemo(() => rangoDelFiltro(filtro), [filtro]);
+  return {
+    filtro,
+    rango,
+    activo: rango !== null,
+    limpiar: () => setFiltro(SIN_FILTRO_FECHA),
+    campos: <FiltroFechaCampos valor={filtro} onChange={setFiltro} meses={meses} />,
+  };
 }
 
 // ---- Paginación ----
@@ -345,6 +371,9 @@ export function TablaDonaciones({ donaciones }: { donaciones: Donacion[] }) {
   const [frecuencia, setFrecuencia] = useState("");
   const [medio, setMedio] = useState("");
   const [orden, setOrden] = useState(ORDEN_DONACIONES);
+  const dias = useMemo(() => donaciones.map((d) => diaLocal(d.creado_en)), [donaciones]);
+  const fecha = useFiltroFecha(dias);
+  const rango = fecha.rango;
 
   const medios = useMemo(
     () =>
@@ -356,7 +385,8 @@ export function TablaDonaciones({ donaciones }: { donaciones: Donacion[] }) {
 
   const filas = useMemo(() => {
     const filtradas = donaciones.filter(
-      (d) =>
+      (d, i) =>
+        enRango(dias[i], rango) &&
         (!estado || d.estado === estado) &&
         (!frecuencia || d.frecuencia === frecuencia) &&
         (!medio || (d.metodo_pago ?? "_ninguno") === medio) &&
@@ -376,15 +406,16 @@ export function TablaDonaciones({ donaciones }: { donaciones: Donacion[] }) {
           return d.metodo_pago ? nombreMedio(d.metodo_pago) : "";
       }
     });
-  }, [donaciones, busqueda, estado, frecuencia, medio, orden]);
+  }, [donaciones, dias, rango, busqueda, estado, frecuencia, medio, orden]);
 
   const { visibles, paginacion } = usePaginacion(
     filas,
-    JSON.stringify([busqueda, estado, frecuencia, medio, orden])
+    JSON.stringify([busqueda, estado, frecuencia, medio, orden, fecha.filtro])
   );
 
-  const hayFiltros = Boolean(busqueda || estado || frecuencia || medio);
+  const hayFiltros = Boolean(busqueda || estado || frecuencia || medio || fecha.activo);
   const limpiar = () => {
+    fecha.limpiar();
     setBusqueda("");
     setEstado("");
     setFrecuencia("");
@@ -412,6 +443,7 @@ export function TablaDonaciones({ donaciones }: { donaciones: Donacion[] }) {
     <>
       <BarraFiltros mostrando={filas.length} total={donaciones.length} hayFiltros={hayFiltros} onLimpiar={limpiar}>
         <Buscador valor={busqueda} onChange={setBusqueda} placeholder="Buscar por nombre, email o ID de pago" />
+        {fecha.campos}
         <Selector
           etiqueta="Estado"
           valor={estado}
@@ -506,10 +538,14 @@ export function TablaAportes({ suscripciones }: { suscripciones: Suscripcion[] }
   const [busqueda, setBusqueda] = useState("");
   const [estado, setEstado] = useState("");
   const [orden, setOrden] = useState(ORDEN_APORTES);
+  const dias = useMemo(() => suscripciones.map((s) => diaLocal(s.creado_en)), [suscripciones]);
+  const fecha = useFiltroFecha(dias);
+  const rango = fecha.rango;
 
   const filas = useMemo(() => {
     const filtradas = suscripciones.filter(
-      (s) =>
+      (s, i) =>
+        enRango(dias[i], rango) &&
         (!estado || s.estado === estado) &&
         coincide(busqueda, s.nombre, s.email, s.mp_preapproval_id, s.referencia)
     );
@@ -525,12 +561,13 @@ export function TablaAportes({ suscripciones }: { suscripciones: Suscripcion[] }
           return s.estado;
       }
     });
-  }, [suscripciones, busqueda, estado, orden]);
+  }, [suscripciones, dias, rango, busqueda, estado, orden]);
 
-  const { visibles, paginacion } = usePaginacion(filas, JSON.stringify([busqueda, estado, orden]));
+  const { visibles, paginacion } = usePaginacion(filas, JSON.stringify([busqueda, estado, orden, fecha.filtro]));
 
-  const hayFiltros = Boolean(busqueda || estado);
+  const hayFiltros = Boolean(busqueda || estado || fecha.activo);
   const limpiar = () => {
+    fecha.limpiar();
     setBusqueda("");
     setEstado("");
   };
@@ -552,6 +589,7 @@ export function TablaAportes({ suscripciones }: { suscripciones: Suscripcion[] }
     <>
       <BarraFiltros mostrando={filas.length} total={suscripciones.length} hayFiltros={hayFiltros} onLimpiar={limpiar}>
         <Buscador valor={busqueda} onChange={setBusqueda} placeholder="Buscar por nombre, email o ID de suscripción" />
+        {fecha.campos}
         <Selector
           etiqueta="Estado"
           valor={estado}
@@ -623,10 +661,14 @@ export function TablaTransferencias({
   const [busqueda, setBusqueda] = useState("");
   const [frecuencia, setFrecuencia] = useState("");
   const [orden, setOrden] = useState(ORDEN_TRANSFERENCIAS);
+  const dias = useMemo(() => transferencias.map((t) => t.fecha), [transferencias]);
+  const fecha = useFiltroFecha(dias);
+  const rango = fecha.rango;
 
   const filas = useMemo(() => {
     const filtradas = transferencias.filter(
       (t) =>
+        enRango(t.fecha, rango) &&
         (!frecuencia || t.frecuencia === frecuencia) &&
         coincide(busqueda, t.nombre, t.email, t.documento, t.comprobante, t.banco_origen, t.notas)
     );
@@ -643,12 +685,13 @@ export function TablaTransferencias({
           return t.banco_origen;
       }
     });
-  }, [transferencias, busqueda, frecuencia, orden]);
+  }, [transferencias, rango, busqueda, frecuencia, orden]);
 
-  const { visibles, paginacion } = usePaginacion(filas, JSON.stringify([busqueda, frecuencia, orden]));
+  const { visibles, paginacion } = usePaginacion(filas, JSON.stringify([busqueda, frecuencia, orden, fecha.filtro]));
 
-  const hayFiltros = Boolean(busqueda || frecuencia);
+  const hayFiltros = Boolean(busqueda || frecuencia || fecha.activo);
   const limpiar = () => {
+    fecha.limpiar();
     setBusqueda("");
     setFrecuencia("");
   };
@@ -671,6 +714,7 @@ export function TablaTransferencias({
     <>
       <BarraFiltros mostrando={filas.length} total={transferencias.length} hayFiltros={hayFiltros} onLimpiar={limpiar}>
         <Buscador valor={busqueda} onChange={setBusqueda} placeholder="Buscar por nombre, DNI/CUIT, banco o N° de operación" />
+        {fecha.campos}
         <Selector
           etiqueta="Modalidad"
           valor={frecuencia}
