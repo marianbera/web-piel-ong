@@ -19,7 +19,9 @@ import type { DonarPageContent } from "@/types/donation";
 export const DONACION_UNICA_HABILITADA = true;
 
 /** Límites del monto libre de la donación por única vez, en pesos. */
-export const MONTO_UNICO_MINIMO = 1000;
+// TEMPORAL (dic. 2026): bajado a $1 para la prueba de punta a punta con un pago real.
+// Volver a 1000 después de la prueba.
+export const MONTO_UNICO_MINIMO = 1;
 // TODO(PIEL): confirmar el tope. Evita errores de tipeo (un cero de más) y montos
 // que Mercado Pago rechazaría igual; para donaciones mayores, la transferencia.
 export const MONTO_UNICO_MAXIMO = 5_000_000;
