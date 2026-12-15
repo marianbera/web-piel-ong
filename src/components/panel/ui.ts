@@ -6,6 +6,13 @@
 export const inputClass =
   "mt-1.5 w-full rounded-xl border border-piel-navy/12 bg-white/80 px-3.5 py-2.5 text-sm text-piel-navy shadow-[inset_0_1px_2px_rgb(30_26_71/0.06)] outline-none backdrop-blur transition placeholder:text-piel-text/40 focus:border-piel-blue/50 focus:bg-white focus:ring-4 focus:ring-piel-blue/15";
 
+/**
+ * Desplegable de los filtros de las tablas. En mobile van de a dos por fila:
+ * ocupan media fila, con letra y relleno más chicos; desde sm, el ancho de su texto.
+ */
+export const selectFiltroClass =
+  "w-full truncate rounded-xl border border-piel-navy/12 bg-white/80 py-2.5 pl-3 pr-7 text-[0.8125rem] text-piel-navy shadow-[inset_0_1px_2px_rgb(30_26_71/0.06)] outline-none backdrop-blur transition focus:border-piel-blue/50 focus:bg-white focus:ring-4 focus:ring-piel-blue/15 sm:w-auto sm:pl-3.5 sm:pr-8 sm:text-sm";
+
 export const labelClass = "text-sm font-medium text-piel-navy";
 
 /** Tarjeta de vidrio: cada fila, área o bloque de un editor. */

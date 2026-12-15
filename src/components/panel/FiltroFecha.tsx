@@ -1,6 +1,6 @@
 "use client";
 
-import { inputClass } from "@/components/panel/ui";
+import { inputClass, selectFiltroClass } from "@/components/panel/ui";
 import { nombreMes, type FiltroFecha } from "@/lib/donaciones/periodo";
 
 const campoClass = inputClass.replace("mt-1.5 ", "").replace("w-full ", "");
@@ -14,20 +14,32 @@ export default function FiltroFechaCampos({
   valor,
   onChange,
   meses,
+  enGrilla = false,
 }: {
   valor: FiltroFecha;
   onChange: (valor: FiltroFecha) => void;
   /** "AAAA-MM", del más nuevo al más viejo. */
   meses: string[];
+  /**
+   * Dentro de la barra de filtros de las tablas: en mobile sus campos pasan a ser
+   * celdas de la grilla de dos columnas, como los demás desplegables.
+   */
+  enGrilla?: boolean;
 }) {
   const elegirOpcion = (mes: string) =>
     onChange(mes === "rango" ? { mes, desde: valor.desde, hasta: valor.hasta } : { mes, desde: "", hasta: "" });
+  const etiquetaFecha = `inline-flex items-center gap-2 text-xs font-medium text-piel-text/70 ${enGrilla ? "min-w-0" : ""}`;
+  const campoFecha = `${campoClass} py-2 ${enGrilla ? "min-w-0 flex-1 px-2.5 sm:flex-none sm:px-3.5" : ""}`;
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <label className="block">
+    <div className={enGrilla ? "contents sm:flex sm:flex-wrap sm:items-center sm:gap-2" : "flex flex-wrap items-center gap-2"}>
+      <label className={enGrilla ? "block min-w-0" : "block"}>
         <span className="sr-only">Fecha</span>
-        <select value={valor.mes} onChange={(e) => elegirOpcion(e.target.value)} className={`${campoClass} pr-8`}>
+        <select
+          value={valor.mes}
+          onChange={(e) => elegirOpcion(e.target.value)}
+          className={enGrilla ? selectFiltroClass : `${campoClass} pr-8`}
+        >
           <option value="">Todas las fechas</option>
           <optgroup label="Por mes">
             {meses.map((mes) => (
@@ -41,28 +53,29 @@ export default function FiltroFechaCampos({
       </label>
 
       {valor.mes === "rango" && (
-        <>
-          <label className="inline-flex items-center gap-2 text-xs font-medium text-piel-text/70">
+        // En la grilla, Desde y Hasta comparten una fila entera.
+        <div className={enGrilla ? "col-span-2 grid grid-cols-2 gap-2 sm:contents" : "contents"}>
+          <label className={etiquetaFecha}>
             Desde
             <input
               type="date"
               value={valor.desde}
               max={valor.hasta || undefined}
               onChange={(e) => onChange({ ...valor, desde: e.target.value })}
-              className={`${campoClass} py-2`}
+              className={campoFecha}
             />
           </label>
-          <label className="inline-flex items-center gap-2 text-xs font-medium text-piel-text/70">
+          <label className={etiquetaFecha}>
             Hasta
             <input
               type="date"
               value={valor.hasta}
               min={valor.desde || undefined}
               onChange={(e) => onChange({ ...valor, hasta: e.target.value })}
-              className={`${campoClass} py-2`}
+              className={campoFecha}
             />
           </label>
-        </>
+        </div>
       )}
     </div>
   );

@@ -155,7 +155,8 @@ function Delta({
 const SOLAPAS = [
   { clave: "resumen", nombre: "Resumen" },
   { clave: "donaciones", nombre: "Donaciones" },
-  { clave: "aportes", nombre: "Aportes mensuales" },
+  // En mobile la solapa ocupa media fila: el nombre completo no entra.
+  { clave: "aportes", nombre: "Aportes mensuales", corto: "Mensuales" },
   { clave: "transferencias", nombre: "Transferencias" },
 ] as const;
 type Solapa = (typeof SOLAPAS)[number]["clave"];
@@ -163,7 +164,11 @@ type Solapa = (typeof SOLAPAS)[number]["clave"];
 /** Solapas del tablero: cada una es un ?tab= distinto, así se pueden compartir y recargar. */
 function Solapas({ activa, cantidades }: { activa: Solapa; cantidades: Partial<Record<Solapa, number>> }) {
   return (
-    <nav aria-label="Secciones de donaciones" className="glass mt-8 inline-flex flex-wrap gap-1 rounded-full p-1">
+    // En mobile, una grilla de 2×2 con solapas del mismo ancho; desde sm, una sola tira.
+    <nav
+      aria-label="Secciones de donaciones"
+      className="glass mt-8 grid grid-cols-2 gap-1 rounded-[1.6rem] p-1 sm:inline-flex sm:flex-wrap sm:rounded-full"
+    >
       {SOLAPAS.map((solapa) => {
         const actual = solapa.clave === activa;
         const cantidad = cantidades[solapa.clave];
@@ -173,13 +178,20 @@ function Solapas({ activa, cantidades }: { activa: Solapa; cantidades: Partial<R
             href={solapa.clave === "resumen" ? "/panel/donaciones" : `/panel/donaciones?tab=${solapa.clave}`}
             scroll={false}
             aria-current={actual ? "page" : undefined}
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${
+            className={`inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-2 text-[0.8125rem] font-semibold transition sm:gap-2 sm:px-4 sm:text-sm ${
               actual
                 ? "bg-piel-navy text-white shadow-[0_6px_16px_-8px_rgb(30_26_71/0.6)]"
                 : "text-piel-navy/70 hover:bg-white/70 hover:text-piel-navy"
             }`}
           >
-            {solapa.nombre}
+            {"corto" in solapa ? (
+              <>
+                <span className="sm:hidden">{solapa.corto}</span>
+                <span className="hidden sm:inline">{solapa.nombre}</span>
+              </>
+            ) : (
+              solapa.nombre
+            )}
             {cantidad !== undefined && (
               <span
                 className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${

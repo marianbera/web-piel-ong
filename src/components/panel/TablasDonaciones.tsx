@@ -20,7 +20,7 @@ import {
   pesos,
 } from "@/lib/donaciones/formato";
 import { SERIES } from "@/lib/donaciones/chartColors";
-import { dangerButton, inputClass } from "@/components/panel/ui";
+import { dangerButton, inputClass, selectFiltroClass } from "@/components/panel/ui";
 import FiltroFechaCampos from "@/components/panel/FiltroFecha";
 import {
   SIN_FILTRO_FECHA,
@@ -59,7 +59,7 @@ const campoClass = inputClass.replace("mt-1.5 ", "");
 
 function Buscador({ valor, onChange, placeholder }: { valor: string; onChange: (v: string) => void; placeholder: string }) {
   return (
-    <label className="relative block min-w-[14rem] flex-1">
+    <label className="relative col-span-2 block sm:min-w-[14rem] sm:flex-1">
       <span className="sr-only">Buscar</span>
       <svg
         viewBox="0 0 24 24"
@@ -95,9 +95,9 @@ function Selector({
   opciones: { valor: string; nombre: string }[];
 }) {
   return (
-    <label className="block">
+    <label className="block min-w-0">
       <span className="sr-only">{etiqueta}</span>
-      <select value={valor} onChange={(e) => onChange(e.target.value)} className={`${campoClass.replace("w-full ", "")} pr-8`}>
+      <select value={valor} onChange={(e) => onChange(e.target.value)} className={selectFiltroClass}>
         {opciones.map((o) => (
           <option key={o.valor} value={o.valor}>
             {o.nombre}
@@ -162,7 +162,7 @@ function BarraFiltros({
 }) {
   return (
     <div className="mt-4">
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
+      <div className="grid grid-flow-row-dense grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">{children}</div>
       <p className="mt-2 flex items-center gap-3 text-xs text-piel-text/60">
         {hayFiltros ? `Mostrando ${mostrando} de ${total}` : `${total} en total`}
         {hayFiltros && (
@@ -198,7 +198,7 @@ function useFiltroFecha(dias: string[]) {
     rango,
     activo: rango !== null,
     limpiar: () => setFiltro(SIN_FILTRO_FECHA),
-    campos: <FiltroFechaCampos valor={filtro} onChange={setFiltro} meses={meses} />,
+    campos: <FiltroFechaCampos valor={filtro} onChange={setFiltro} meses={meses} enGrilla />,
   };
 }
 
