@@ -48,7 +48,7 @@ donación de Microsoft para ONGs), región **Brazil South**.
 
 | Pieza | Servicio | Costo aprox. |
 |---|---|---|
-| Sitio | App Service **Linux B1**, Node 22, build `standalone` | USD 13–15/mes |
+| Sitio | App Service **Linux B1**, Node 24, build `standalone` | USD 13–15/mes |
 | Donantes | **Azure Database for PostgreSQL**, servidor flexible **B1ms** | USD 15–20/mes |
 | Contenido e imágenes del panel | **Storage Account** (Blob), contenedor `panel` | < USD 1/mes |
 | HTTPS | Certificado administrado de App Service | Gratis |
@@ -150,7 +150,7 @@ ni en chats.
 2. **Datos básicos:**
    - Nombre: `piel-web` (si está tomado, agregar un sufijo). La URL de prueba es la que
      muestra debajo del nombre.
-   - Publicar: **Código**. Pila del entorno de ejecución: **Node 22 LTS**. Sistema
+   - Publicar: **Código**. Pila del entorno de ejecución: **Node 24 LTS**. Sistema
      operativo: **Linux**.
    - Plan de Linux: **Crear nuevo** → `plan-web-piel`. Plan de precios: **Básico B1**.
 3. **Implementación:** implementación continua **deshabilitada** (despliega el workflow de
