@@ -95,6 +95,11 @@ function pool() {
       ssl: local ? undefined : { rejectUnauthorized: true },
       max: 5,
       idleTimeoutMillis: 30_000,
+      // Sin estos topes, si la base no responde (por ejemplo, el firewall de Azure no
+      // deja pasar al App Service), cada página del panel queda colgada hasta que el
+      // sistema operativo corta la conexión. Mejor fallar rápido y mostrar el aviso.
+      connectionTimeoutMillis: 5_000,
+      query_timeout: 15_000,
     });
   }
   return globalPool.__pielDonacionesPool;
