@@ -2,13 +2,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { footerNav } from "@/lib/content/navigation";
 import { siteContact, siteName } from "@/lib/content/site";
-import NewsletterForm from "./NewsletterForm";
 
 
 export default function Footer() {
   return (
     <footer className="bg-piel-navy text-white">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-4 lg:px-8">
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-3 lg:px-8">
         <div>
           <div className="inline-block rounded-2xl bg-white p-2">
             <Image src="/brand/logo-piel.png" alt="Asociación PIEL" width={56} height={56} />
@@ -71,18 +70,6 @@ export default function Footer() {
               </a>
             </li>
           </ul>
-        </div>
-
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-wide text-white">
-            Newsletter
-          </p>
-          <p className="mt-3 text-sm text-white/80">
-            Recibí novedades y noticias de PIEL.
-          </p>
-          <div className="mt-3">
-            <NewsletterForm />
-          </div>
         </div>
       </div>
 

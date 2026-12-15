@@ -13,7 +13,7 @@ Estado al 30/11/2026.
 
 Next.js 15.5 (App Router) + TypeScript + Tailwind. Además del sitio público tiene:
 
-- **API routes**: contacto, newsletter, donaciones (checkout + webhook de Mercado Pago) y
+- **API routes**: contacto, donaciones (checkout + webhook de Mercado Pago) y
   el panel.
 - **Panel de administración** en `/panel` (login propio, protegido por `src/middleware.ts`):
   edita equipo, premios, prensa, logos, coberturas e historias, y muestra las donaciones.
@@ -84,8 +84,6 @@ Para desarrollo local, en `.env.local` (está en `.gitignore`). **Ningún valor 
 | `HOSTNAME` | Sí | `0.0.0.0`. El servidor standalone escucha en esa dirección | El sitio puede no responder |
 | `SCM_DO_BUILD_DURING_DEPLOYMENT` | Sí | `false`. El paquete llega compilado | Azure intenta compilar y falla |
 | `RESEND_API_KEY` | Para contacto | Envío del formulario de contacto | El formulario responde "no está configurado" |
-| `MAILERLITE_API_KEY` | Para newsletter | Suscripción al newsletter | El newsletter responde con error |
-| `MAILERLITE_GROUP_ID` | Para newsletter | Grupo de MailerLite | Ídem |
 
 `PORT` no se carga: la define App Service.
 
