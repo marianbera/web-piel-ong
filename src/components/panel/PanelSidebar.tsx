@@ -14,6 +14,7 @@ const ICONS: Record<string, ReactNode> = {
   logos: <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 16.5a3.5 3.5 0 107 0 3.5 3.5 0 00-7 0z" />,
   premios: <path d="M8 4h8v5a4 4 0 01-8 0V4zM8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8 20h8M9 17h6" />,
   "obras-sociales": <path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6l8-3zM12 9v6M9 12h6" />,
+  donar: <path d="M3 9l9-5 9 5M5 9v8M9.5 9v8M14.5 9v8M19 9v8M3 20h18" />,
 };
 
 interface NavItem {
@@ -32,6 +33,7 @@ const EDICION: NavItem[] = [
   { href: "/panel/logos", label: "Logos", icon: "logos" },
   { href: "/panel/premios", label: "Premios", icon: "premios" },
   { href: "/panel/obras-sociales", label: "Obras sociales", icon: "obras-sociales" },
+  { href: "/panel/donar", label: "Donaciones", icon: "donar" },
 ];
 
 function Icon({ name, className = "h-5 w-5" }: { name: keyof typeof ICONS; className?: string }) {

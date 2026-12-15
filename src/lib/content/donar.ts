@@ -1,6 +1,11 @@
 import type { DonarPageContent } from "@/types/donation";
 
 /**
+ * IMPORTANTE: los montos, el rango del monto libre y los datos bancarios se
+ * editan desde el panel (Edición del sitio web → Donaciones, `/panel/donar`).
+ * Lo de este archivo es solo la semilla: se usa mientras nadie haya guardado
+ * desde el panel. Después manda lo guardado (ver `lib/admin/donar.ts`).
+ *
  * Modelo de donación (dic. 2026):
  *
  * - Aporte MENSUAL: montos FIJOS —la persona elige uno, no escribe el suyo—,

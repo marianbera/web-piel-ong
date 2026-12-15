@@ -19,6 +19,7 @@ import ExportarExcel from "@/components/panel/ExportarExcel";
 import { TablaAportes, TablaDonaciones } from "@/components/panel/TablasDonaciones";
 import { nombreMedio, pesos } from "@/lib/donaciones/formato";
 import PanelHeader from "@/components/panel/PanelHeader";
+import RecargarDatos from "@/components/panel/RecargarDatos";
 import {
   ColumnChart,
   HorizontalBars,
@@ -248,7 +249,7 @@ export default async function PanelDonacionesPage({
 
   return (
     <>
-      <PanelHeader eyebrow="Tablero" title="Donaciones" />
+      <PanelHeader eyebrow="Tablero" title="Donaciones" actions={<RecargarDatos />} />
 
       {demo && (
         <div className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-300/70 bg-amber-50/80 px-5 py-4 text-sm text-amber-900 backdrop-blur">
@@ -373,7 +374,7 @@ export default async function PanelDonacionesPage({
             <>
               <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
                 <div>
-                  <h2 className="text-2xl font-bold text-piel-navy">Últimas donaciones</h2>
+                  <h2 className="text-2xl font-bold text-piel-navy">Donaciones</h2>
                   <p className="mt-1 text-sm text-piel-text/70">
                     Cada pago registrado: quién donó, cuánto y con qué medio.
                   </p>
@@ -384,7 +385,7 @@ export default async function PanelDonacionesPage({
               <TablaDonaciones donaciones={donaciones} />
 
               <p className="mt-4 text-xs text-piel-text/60">
-                Se muestran las últimas 200 donaciones. El estado lo confirma Mercado Pago: una
+                Se muestran todas las donaciones registradas. El estado lo confirma Mercado Pago: una
                 donación puede quedar <strong>pendiente</strong> si se eligió efectivo o
                 transferencia, y pasa a <strong>aprobada</strong> cuando se acredita. Cada cobro de un
                 aporte mensual aparece como una fila más.

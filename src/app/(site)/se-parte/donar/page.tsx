@@ -15,13 +15,9 @@ import {
   ShieldIcon,
   StethoscopeIcon,
 } from "@/components/ui/icons";
-import {
-  datosBancarios,
-  DONACION_UNICA_HABILITADA,
-  donarContent,
-  MONTO_UNICO_MAXIMO,
-  MONTO_UNICO_MINIMO,
-} from "@/lib/content/donar";
+import { DONACION_UNICA_HABILITADA, donarContent } from "@/lib/content/donar";
+import { getDonarConfig } from "@/lib/admin/store";
+import { opcionesDeMontos } from "@/lib/admin/donar";
 import { isMercadoPagoConfigured } from "@/lib/donaciones/mercadopago";
 
 export const metadata: Metadata = {
@@ -41,8 +37,11 @@ const DESTINOS: { icon: Icon; title: string; text: string }[] = [
   { icon: HandHeartIcon, title: "Acompañamiento a las familias", text: "Contención, orientación y esperanza en cada etapa." },
 ];
 
-export default function DonarPage() {
-  const { header, intro, paragraphs, image, amountOptions, durationOptions } = donarContent;
+export default async function DonarPage() {
+  const { header, intro, paragraphs, image, durationOptions } = donarContent;
+  // Montos y datos bancarios: los que se editan en el panel (/panel/donar).
+  const config = await getDonarConfig();
+  const datosBancarios = config.banco;
   const pagoOnlineActivo = isMercadoPagoConfigured();
 
   // Solo se muestran los datos bancarios que ya estén cargados. CBU y alias son
@@ -98,10 +97,11 @@ export default function DonarPage() {
                   </div>
                   <div className="p-5 sm:p-8">
                     <DonationForm
-                      amountOptions={amountOptions}
+                      amountOptions={opcionesDeMontos(config.montosMensuales)}
+                      oneTimeAmountOptions={opcionesDeMontos(config.montosUnicos)}
                       durationOptions={durationOptions}
                       allowOneTime={DONACION_UNICA_HABILITADA}
-                      customAmountRange={{ min: MONTO_UNICO_MINIMO, max: MONTO_UNICO_MAXIMO }}
+                      customAmountRange={{ min: config.montoUnicoMinimo, max: config.montoUnicoMaximo }}
                       type="individual"
                       submitLabel="Donar ahora"
                     />

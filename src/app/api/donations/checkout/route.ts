@@ -10,19 +10,15 @@ import {
   fechaFinSuscripcion,
   isMercadoPagoConfigured,
 } from "@/lib/donaciones/mercadopago";
-import {
-  DONACION_UNICA_HABILITADA,
-  MONTO_UNICO_MAXIMO,
-  MONTO_UNICO_MINIMO,
-  donarContent,
-} from "@/lib/content/donar";
+import { DONACION_UNICA_HABILITADA, donarContent } from "@/lib/content/donar";
+import { getDonarConfig } from "@/lib/admin/store";
 
 /**
- * Montos y duraciones permitidos en el aporte mensual: exactamente los del
- * formulario. PIEL pidió montos fijos, así que cualquier otro valor se rechaza
- * acá, no solo en la UI. La donación única acepta además un monto libre.
+ * Duraciones permitidas en el aporte mensual: exactamente las del formulario.
+ * Los montos se leen en cada pedido de lo que se edita en `/panel/donar`, la
+ * misma fuente que usa la página: el mensual solo acepta sus montos fijos, y la
+ * única, sus sugeridos o un monto libre dentro del rango.
  */
-const MONTOS_PERMITIDOS = new Set(donarContent.amountOptions.map((option) => option.value));
 const DURACIONES_PERMITIDAS = new Set(donarContent.durationOptions.map((option) => option.months));
 
 function siteUrl(request: Request) {
@@ -70,18 +66,22 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
-  if (frecuencia === "mensual" && !MONTOS_PERMITIDOS.has(monto)) {
-    return NextResponse.json({ error: "Elegí uno de los montos de la lista." }, { status: 400 });
+  const config = await getDonarConfig();
+  if (frecuencia === "mensual" && !config.montosMensuales.includes(monto)) {
+    return NextResponse.json(
+      { error: "Elegí uno de los montos de la lista. Si la página estaba abierta hace rato, recargala." },
+      { status: 400 }
+    );
   }
   if (
     frecuencia === "unica" &&
-    !MONTOS_PERMITIDOS.has(monto) &&
-    !(Number.isInteger(monto) && monto >= MONTO_UNICO_MINIMO && monto <= MONTO_UNICO_MAXIMO)
+    !config.montosUnicos.includes(monto) &&
+    !(Number.isInteger(monto) && monto >= config.montoUnicoMinimo && monto <= config.montoUnicoMaximo)
   ) {
     const formato = new Intl.NumberFormat("es-AR");
     return NextResponse.json(
       {
-        error: `El monto tiene que ser un número entero entre $${formato.format(MONTO_UNICO_MINIMO)} y $${formato.format(MONTO_UNICO_MAXIMO)}.`,
+        error: `El monto tiene que ser un número entero entre $${formato.format(config.montoUnicoMinimo)} y $${formato.format(config.montoUnicoMaximo)}.`,
       },
       { status: 400 }
     );

@@ -18,7 +18,10 @@ const inputClass =
   "mt-2 w-full rounded-2xl border border-piel-navy/15 bg-piel-offwhite/60 px-4 py-3 text-sm text-piel-text transition placeholder:text-piel-text/35 focus:border-piel-navy focus:bg-white focus:outline-none focus:ring-4 focus:ring-piel-blue-soft/30";
 
 interface DonationFormProps {
+  /** Montos fijos del aporte mensual. */
   amountOptions: AmountOption[];
+  /** Montos sugeridos de la donación única. Sin ellos, se usan los del mensual. */
+  oneTimeAmountOptions?: AmountOption[];
   durationOptions: DurationOption[];
   /** Si es `false`, todo es mensual y no se muestra el selector de modalidad. */
   allowOneTime: boolean;
@@ -30,6 +33,7 @@ interface DonationFormProps {
 
 export default function DonationForm({
   amountOptions,
+  oneTimeAmountOptions = amountOptions,
   durationOptions,
   allowOneTime,
   customAmountRange,
@@ -41,6 +45,16 @@ export default function DonationForm({
   const [selectedAmount, setSelectedAmount] = useState<number | null>(amountOptions[0]?.value ?? null);
   const [months, setMonths] = useState<number | null>(durationOptions[0]?.months ?? null);
   const [frequency, setFrequency] = useState<DonationFrequency>("mensual");
+  const optionsFor = (value: DonationFrequency) => (value === "mensual" ? amountOptions : oneTimeAmountOptions);
+  // Al cambiar de modalidad, si el monto elegido no está en la otra lista, se
+  // elige el primero de esa lista.
+  const changeFrequency = (value: DonationFrequency) => {
+    setFrequency(value);
+    const options = optionsFor(value);
+    if (!options.some((option) => option.value === selectedAmount)) {
+      setSelectedAmount(options[0]?.value ?? null);
+    }
+  };
   // "Otro monto" solo existe en la donación única: el mensual tiene montos fijos.
   const [isCustom, setIsCustom] = useState(false);
   const [customAmount, setCustomAmount] = useState("");
@@ -111,7 +125,7 @@ export default function DonationForm({
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-7">
       <AmountSelector
-        options={amountOptions}
+        options={optionsFor(frequency)}
         selected={selectedAmount}
         onSelect={(value) => {
           setSelectedAmount(value);
@@ -121,7 +135,7 @@ export default function DonationForm({
         selectedMonths={months}
         onMonthsChange={setMonths}
         frequency={frequency}
-        onFrequencyChange={setFrequency}
+        onFrequencyChange={changeFrequency}
         allowOneTime={allowOneTime}
         customAmountRange={customAmountRange}
         isCustom={usingCustom}

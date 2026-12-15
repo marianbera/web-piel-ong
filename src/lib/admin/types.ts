@@ -79,6 +79,31 @@ export interface AdminHeroSlide {
   ctaStyle: AdminHeroCtaStyle;
 }
 
+/** Datos de la cuenta para donar por transferencia. Un campo vacío no se muestra. */
+export interface AdminDatosBancarios {
+  titular: string;
+  banco: string;
+  cuenta: string;
+  cbu: string;
+  alias: string;
+  cuit: string;
+}
+
+/**
+ * Configuración de la página Donar (`/panel/donar`). No es una lista como las
+ * colecciones: es un solo objeto, guardado en `contenido/donar.json`.
+ */
+export interface AdminDonarConfig {
+  /** Montos fijos del aporte mensual, en pesos (no se puede escribir otro). */
+  montosMensuales: number[];
+  /** Montos sugeridos de la donación por única vez, en pesos. */
+  montosUnicos: number[];
+  /** Rango del "otro monto" de la donación por única vez, en pesos. */
+  montoUnicoMinimo: number;
+  montoUnicoMaximo: number;
+  banco: AdminDatosBancarios;
+}
+
 /** Nombre de cada colección editable. Es también el nombre del archivo JSON. */
 export const COLLECTIONS = [
   "hero",

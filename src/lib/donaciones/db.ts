@@ -671,26 +671,30 @@ export async function obtenerEstadisticas(): Promise<EstadisticasDonaciones> {
   };
 }
 
-/** Aportes mensuales para el panel, de la más nueva a la más vieja. */
-export async function listarSuscripciones(limite = 200): Promise<Suscripcion[]> {
+/** Todos los aportes mensuales para el panel, del más nuevo al más viejo. */
+export async function listarSuscripciones(): Promise<Suscripcion[]> {
   await ensureSchema();
   const sql = client();
   const filas = await sql`
     SELECT * FROM suscripciones
     WHERE mp_preapproval_id IS NOT NULL
-    ORDER BY creado_en DESC LIMIT ${limite}
+    ORDER BY creado_en DESC
   `;
   return filas as unknown as Suscripcion[];
 }
 
-/** Listado para la tabla del panel, de la más nueva a la más vieja. */
-export async function listarDonaciones(limite = 200): Promise<Donacion[]> {
+/**
+ * Todas las donaciones para la tabla del panel, de la más nueva a la más vieja.
+ * Sin límite: la tabla las pagina y filtra en el navegador, y el Excel las
+ * exporta completas.
+ */
+export async function listarDonaciones(): Promise<Donacion[]> {
   await ensureSchema();
   const sql = client();
   const filas = await sql`
     SELECT * FROM donaciones
     WHERE mp_payment_id IS NOT NULL
-    ORDER BY creado_en DESC LIMIT ${limite}
+    ORDER BY creado_en DESC
   `;
   return filas as unknown as Donacion[];
 }

@@ -5,8 +5,10 @@ import { obrasSocialesContent } from "@/lib/content/como-acceder";
 import { colaboradores, empresas } from "@/lib/content/colaboradores";
 import { heroSlides } from "@/lib/content/home";
 import type { HeroSlide } from "@/types/home";
+import { completarDonar } from "@/lib/admin/donar";
 import type {
   AdminAward,
+  AdminDonarConfig,
   AdminHeroSlide,
   AdminCoverage,
   AdminLogo,
@@ -37,7 +39,7 @@ import type {
  * Las historias ya no se editan desde el panel, pero la página pública sigue
  * mostrando lo que se haya guardado antes.
  */
-type BlobName = CollectionName | "historias";
+type BlobName = CollectionName | "historias" | "donar";
 
 const blobPath = (name: BlobName) => `contenido/${name}.json`;
 
@@ -80,7 +82,7 @@ function readCached<T>(name: BlobName, seed: T): Promise<T> {
   })();
 }
 
-export async function write<T>(name: CollectionName, data: T): Promise<void> {
+export async function write<T>(name: CollectionName | "donar", data: T): Promise<void> {
   const body = `${JSON.stringify(data, null, 2)}\n`;
   // Ruta fija: cada guardado pisa al anterior.
   await panelContainer()
@@ -198,6 +200,18 @@ export const getCoverages = () => readCached<AdminCoverage[]>("obras-sociales", 
 
 /** Para el panel (sin caché). */
 export const getTeamGroupsAdmin = () => read<AdminTeamGroup[]>("equipo", seedEquipo);
+
+/**
+ * Montos y datos bancarios de Donar. La página pública y el checkout leen la
+ * misma versión (con caché), así el servidor acepta exactamente los montos que
+ * se muestran.
+ */
+export const getDonarConfig = async () =>
+  completarDonar(await readCached<Partial<AdminDonarConfig> | null>("donar", null));
+
+/** Para el panel (sin caché). */
+export const getDonarConfigAdmin = async () =>
+  completarDonar(await read<Partial<AdminDonarConfig> | null>("donar", null));
 
 /** Lector genérico por nombre, para el panel: sin caché, siempre lo último guardado. */
 export async function getCollection(name: CollectionName) {

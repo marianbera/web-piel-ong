@@ -158,7 +158,7 @@ interface CrearSuscripcionArgs {
  * Crea la suscripción mensual y devuelve la URL donde la persona la autoriza.
  *
  * Es una suscripción "sin plan" (`preapproval` con el Access Token), con uno de
- * los montos fijos de `lib/content/donar.ts`. Se crea en estado `pending` y la
+ * los montos fijos que se editan en `/panel/donar`. Se crea en estado `pending` y la
  * persona la confirma en Mercado Pago, con su cuenta, que es donde después puede
  * cancelarla. El primer cobro sale al autorizarla y los siguientes, cada mes,
  * hasta `end_date` si el aporte tiene duración.

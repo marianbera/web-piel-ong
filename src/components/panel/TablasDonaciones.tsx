@@ -169,6 +169,144 @@ function SinResultados({ colSpan }: { colSpan: number }) {
   );
 }
 
+// ---- Paginación ----
+
+const TAMANOS_PAGINA = [25, 50, 100];
+
+/**
+ * Corta las filas ya filtradas y ordenadas en páginas. `filtros` resume los
+ * filtros y el orden: cuando cambia, se vuelve a la primera página (se hace al
+ * renderizar, sin efecto, para no mostrar un instante la página vieja). Si al
+ * recargar los datos hay menos filas, la página se ajusta a la última que exista.
+ */
+function usePaginacion<T>(filas: T[], filtros: string) {
+  const [tamano, setTamano] = useState(TAMANOS_PAGINA[0]);
+  const [pagina, setPagina] = useState(1);
+  const [filtrosPrevios, setFiltrosPrevios] = useState(filtros);
+  if (filtros !== filtrosPrevios) {
+    setFiltrosPrevios(filtros);
+    setPagina(1);
+  }
+
+  const totalPaginas = Math.max(1, Math.ceil(filas.length / tamano));
+  const actual = Math.min(pagina, totalPaginas);
+  const desde = (actual - 1) * tamano;
+
+  return {
+    visibles: filas.slice(desde, desde + tamano),
+    paginacion: {
+      pagina: actual,
+      totalPaginas,
+      tamano,
+      desde,
+      total: filas.length,
+      onPagina: setPagina,
+      onTamano: (nuevo: number) => {
+        setTamano(nuevo);
+        setPagina(1);
+      },
+    },
+  };
+}
+
+/** Números de página a mostrar: siempre la primera, la última y las vecinas de la actual. */
+function numerosDePagina(actual: number, total: number): (number | "…")[] {
+  const numeros = new Set([1, total, actual - 1, actual, actual + 1]);
+  const lista = [...numeros].filter((n) => n >= 1 && n <= total).sort((a, b) => a - b);
+  const salida: (number | "…")[] = [];
+  lista.forEach((n, i) => {
+    if (i > 0 && n - lista[i - 1] > 1) salida.push("…");
+    salida.push(n);
+  });
+  return salida;
+}
+
+const botonPagina =
+  "inline-flex h-9 min-w-9 items-center justify-center rounded-full px-3 text-sm font-semibold tabular-nums transition disabled:pointer-events-none disabled:opacity-35";
+
+function Paginacion({
+  pagina,
+  totalPaginas,
+  tamano,
+  desde,
+  total,
+  onPagina,
+  onTamano,
+  unidad,
+}: ReturnType<typeof usePaginacion>["paginacion"] & { unidad: string }) {
+  if (total === 0) return null;
+  const ir = (n: number) => onPagina(Math.min(Math.max(1, n), totalPaginas));
+
+  return (
+    <nav aria-label="Páginas" className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-3 text-xs text-piel-text/60">
+        <span className="tabular-nums">
+          {desde + 1}–{Math.min(desde + tamano, total)} de {total} {unidad}
+        </span>
+        <label className="inline-flex items-center gap-2">
+          Por página
+          <select
+            value={tamano}
+            onChange={(e) => onTamano(Number(e.target.value))}
+            className="rounded-lg border border-piel-navy/12 bg-white/80 px-2 py-1 text-xs text-piel-navy outline-none focus:ring-2 focus:ring-piel-blue/20"
+          >
+            {TAMANOS_PAGINA.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {totalPaginas > 1 && (
+        <div className="glass flex items-center gap-1 rounded-full p-1">
+          <button
+            type="button"
+            onClick={() => ir(pagina - 1)}
+            disabled={pagina === 1}
+            aria-label="Página anterior"
+            className={`${botonPagina} text-piel-navy hover:bg-white/80`}
+          >
+            ‹
+          </button>
+          {numerosDePagina(pagina, totalPaginas).map((n, i) =>
+            n === "…" ? (
+              <span key={`hueco-${i}`} aria-hidden className="px-1 text-sm text-piel-text/40">
+                …
+              </span>
+            ) : (
+              <button
+                key={n}
+                type="button"
+                onClick={() => ir(n)}
+                aria-current={n === pagina ? "page" : undefined}
+                aria-label={`Página ${n}`}
+                className={`${botonPagina} ${
+                  n === pagina
+                    ? "bg-piel-navy text-white shadow-[0_6px_16px_-8px_rgb(30_26_71/0.6)]"
+                    : "text-piel-navy/70 hover:bg-white/80 hover:text-piel-navy"
+                }`}
+              >
+                {n}
+              </button>
+            )
+          )}
+          <button
+            type="button"
+            onClick={() => ir(pagina + 1)}
+            disabled={pagina === totalPaginas}
+            aria-label="Página siguiente"
+            className={`${botonPagina} text-piel-navy hover:bg-white/80`}
+          >
+            ›
+          </button>
+        </div>
+      )}
+    </nav>
+  );
+}
+
 const theadClass = "border-b border-piel-navy/10 text-xs uppercase tracking-wide text-piel-text/55";
 const filaClass = "border-b border-piel-navy/5 transition last:border-0 hover:bg-white/50";
 
@@ -222,6 +360,11 @@ export function TablaDonaciones({ donaciones }: { donaciones: Donacion[] }) {
       }
     });
   }, [donaciones, busqueda, estado, frecuencia, medio, orden]);
+
+  const { visibles, paginacion } = usePaginacion(
+    filas,
+    JSON.stringify([busqueda, estado, frecuencia, medio, orden])
+  );
 
   const hayFiltros = Boolean(busqueda || estado || frecuencia || medio);
   const limpiar = () => {
@@ -291,7 +434,7 @@ export function TablaDonaciones({ donaciones }: { donaciones: Donacion[] }) {
           </thead>
           <tbody>
             {filas.length === 0 && <SinResultados colSpan={7} />}
-            {filas.map((donacion) => (
+            {visibles.map((donacion) => (
               <tr key={donacion.id} className={filaClass}>
                 <td className="whitespace-nowrap px-5 py-3 tabular-nums text-piel-text/70">
                   {fecha.format(new Date(donacion.creado_en))}
@@ -327,6 +470,8 @@ export function TablaDonaciones({ donaciones }: { donaciones: Donacion[] }) {
           </tbody>
         </table>
       </div>
+
+      <Paginacion {...paginacion} unidad="donaciones" />
     </>
   );
 }
@@ -372,6 +517,8 @@ export function TablaAportes({ suscripciones }: { suscripciones: Suscripcion[] }
       }
     });
   }, [suscripciones, busqueda, estado, duracion, orden]);
+
+  const { visibles, paginacion } = usePaginacion(filas, JSON.stringify([busqueda, estado, duracion, orden]));
 
   const hayFiltros = Boolean(busqueda || estado || duracion);
   const limpiar = () => {
@@ -429,7 +576,7 @@ export function TablaAportes({ suscripciones }: { suscripciones: Suscripcion[] }
           </thead>
           <tbody>
             {filas.length === 0 && <SinResultados colSpan={6} />}
-            {filas.map((suscripcion) => (
+            {visibles.map((suscripcion) => (
               <tr key={suscripcion.id} className={filaClass}>
                 <td className="whitespace-nowrap px-5 py-3 tabular-nums text-piel-text/70">
                   {fecha.format(new Date(suscripcion.creado_en))}
@@ -468,6 +615,8 @@ export function TablaAportes({ suscripciones }: { suscripciones: Suscripcion[] }
           </tbody>
         </table>
       </div>
+
+      <Paginacion {...paginacion} unidad="aportes" />
     </>
   );
 }
