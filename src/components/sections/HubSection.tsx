@@ -27,7 +27,7 @@ export default function HubSection({ intro, sections }: HubSectionProps) {
       </Reveal>
       <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {sections.map((section, index) => (
-          <Reveal key={section.href} delay={index * 80}>
+          <Reveal key={section.href} delay={index * 80} className="h-full">
             <SectionLinkCard {...section} />
           </Reveal>
         ))}
