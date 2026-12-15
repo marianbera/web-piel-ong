@@ -8,7 +8,6 @@ const AFFECTED_PATHS: Record<CollectionName, string[]> = {
   hero: ["/"],
   equipo: ["/quienes-somos/equipo"],
   prensa: ["/quienes-somos/prensa"],
-  historias: ["/historias"],
   logos: ["/quienes-somos/nosotros", "/se-parte/empresas"],
   premios: ["/quienes-somos/premios"],
   "obras-sociales": ["/como-acceder/obras-sociales"],

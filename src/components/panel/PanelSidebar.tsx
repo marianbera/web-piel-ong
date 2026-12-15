@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 /* Íconos de línea, 24×24, del mismo trazo que el resto del sitio. */
 const ICONS: Record<string, ReactNode> = {
@@ -11,7 +11,6 @@ const ICONS: Record<string, ReactNode> = {
   home: <path d="M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6h-6v6H5a1 1 0 01-1-1v-8z" />,
   equipo: <path d="M9 11a3 3 0 100-6 3 3 0 000 6zM3 20a6 6 0 0112 0M16 5.5a3 3 0 010 5.5M18 14a5 5 0 013 6" />,
   prensa: <path d="M5 4h11a1 1 0 011 1v14a1 1 0 001 1H6a2 2 0 01-2-2V5a1 1 0 011-1zM17 8h2a1 1 0 011 1v9a2 2 0 01-2 2M8 8h5M8 12h5M8 16h3" />,
-  historias: <path d="M4 5h16v11H8l-4 4V5zM8 9h8M8 12h5" />,
   logos: <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 16.5a3.5 3.5 0 107 0 3.5 3.5 0 00-7 0z" />,
   premios: <path d="M8 4h8v5a4 4 0 01-8 0V4zM8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8 20h8M9 17h6" />,
   "obras-sociales": <path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6l8-3zM12 9v6M9 12h6" />,
@@ -30,7 +29,6 @@ const EDICION: NavItem[] = [
   { href: "/panel/home", label: "Inicio", icon: "home" },
   { href: "/panel/equipo", label: "Equipo médico", icon: "equipo" },
   { href: "/panel/prensa", label: "Prensa", icon: "prensa" },
-  { href: "/panel/historias", label: "Historias reales", icon: "historias" },
   { href: "/panel/logos", label: "Logos", icon: "logos" },
   { href: "/panel/premios", label: "Premios", icon: "premios" },
   { href: "/panel/obras-sociales", label: "Obras sociales", icon: "obras-sociales" },
@@ -87,6 +85,20 @@ export default function PanelSidebar() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
 
+  // Con el cajón abierto la página de atrás no scrollea y Escape lo cierra.
+  useEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    const previous = root.style.overflow;
+    root.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      root.style.overflow = previous;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
   // En el login todavía no hay sesión: no se muestra la navegación ni el logout.
   if (pathname === "/panel/login") return null;
 
@@ -100,7 +112,7 @@ export default function PanelSidebar() {
   const close = () => setOpen(false);
 
   const content = (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full min-h-0 flex-col">
       <Link href="/panel/donaciones" className="flex items-center gap-3 px-2" onClick={close}>
         <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white shadow-[inset_0_1px_0_rgb(255_255_255),0_6px_16px_-6px_rgb(0_0_0/0.5)]">
           <Image src="/brand/logo-piel.png" alt="" width={32} height={32} className="h-8 w-8" />
@@ -111,7 +123,7 @@ export default function PanelSidebar() {
         </span>
       </Link>
 
-      <nav className="scrollbar-navy -mr-2 mt-8 flex-1 overflow-y-auto pr-2" aria-label="Secciones del panel">
+      <nav className="scrollbar-navy -mr-2 mt-6 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-2 lg:mt-8" aria-label="Secciones del panel">
         <NavLink item={DONACIONES} active={isActive(DONACIONES.href)} onNavigate={close} />
 
         <div className="mb-3 mt-7 flex items-center gap-3 px-2" role="separator" aria-label="Edición del sitio web">
@@ -130,7 +142,7 @@ export default function PanelSidebar() {
         </ul>
       </nav>
 
-      <div className="mt-6 grid gap-2 border-t border-white/10 pt-5">
+      <div className="mt-4 grid shrink-0 gap-1 border-t border-white/10 pt-4 lg:mt-6 lg:gap-2 lg:pt-5">
         <a
           href="/"
           target="_blank"
@@ -192,10 +204,23 @@ export default function PanelSidebar() {
             type="button"
             aria-label="Cerrar menú"
             onClick={close}
-            className="absolute inset-0 bg-piel-navy/30 backdrop-blur-sm"
+            className="animate-piel-fade absolute inset-0 bg-piel-navy/30 backdrop-blur-sm"
           />
-          <aside className="absolute inset-y-3 left-3 w-[min(18rem,calc(100%-1.5rem))]">
-            <div className="glass-dark h-full rounded-[1.75rem] bg-gradient-to-b from-piel-navy/85 to-piel-navy/70 p-4">
+          <aside
+            aria-label="Menú del panel"
+            className="animate-piel-drawer absolute bottom-3 left-3 top-3 w-[min(18rem,calc(100%-1.5rem))]"
+          >
+            <div className="glass-dark h-full rounded-[1.75rem] bg-gradient-to-b from-piel-navy/90 to-piel-navy/80 p-4">
+              <button
+                type="button"
+                onClick={close}
+                aria-label="Cerrar menú"
+                className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
+                  <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
               {content}
             </div>
           </aside>

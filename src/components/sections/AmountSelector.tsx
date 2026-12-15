@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { AmountOption, DonationFrequency, DurationOption } from "@/types/donation";
 
 interface AmountSelectorProps {
@@ -40,14 +41,54 @@ const pesos = new Intl.NumberFormat("es-AR", {
 });
 const miles = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
 
-/** Botón de opción con el mismo estilo para modalidad, monto y duración. */
-function optionClass(isActive: boolean) {
-  return `w-full rounded-full border-2 px-4 py-2 text-sm font-semibold transition ${
+/** Título de cada paso del formulario, con su número en un círculo. */
+export function StepLabel({ n, children, htmlFor }: { n: number; children: ReactNode; htmlFor?: string }) {
+  const Tag = htmlFor ? "label" : "span";
+  return (
+    <Tag htmlFor={htmlFor} className="mb-3 flex items-center gap-2.5 text-sm font-semibold text-piel-navy">
+      <span
+        aria-hidden
+        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-piel-navy/[0.07] text-xs font-bold text-piel-navy"
+      >
+        {n}
+      </span>
+      {children}
+    </Tag>
+  );
+}
+
+function Check() {
+  return (
+    <span
+      aria-hidden
+      className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-piel-burgundy text-white shadow-md ring-2 ring-white"
+    >
+      <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="3.5">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M5 12.5l4.5 4.5L19 7.5" />
+      </svg>
+    </span>
+  );
+}
+
+/** Tarjeta de monto: el número grande y, debajo, la modalidad (pedido de PIEL). */
+function amountTile(isActive: boolean) {
+  return `relative flex w-full flex-col items-center justify-center rounded-2xl border-2 px-2 py-3.5 text-center transition duration-200 ${
     isActive
-      ? "border-piel-navy bg-piel-navy text-white"
-      : "border-piel-navy/25 text-piel-navy hover:border-piel-navy"
+      ? "border-piel-navy bg-piel-navy text-white shadow-[0_12px_28px_-14px_rgb(30_26_71/0.8)]"
+      : "border-piel-navy/10 bg-white text-piel-navy hover:-translate-y-0.5 hover:border-piel-navy/40 hover:shadow-md"
   }`;
 }
+
+/** Botón de un control segmentado (modalidad y duración). */
+function segment(isActive: boolean) {
+  return `rounded-full px-3 py-2.5 text-sm font-semibold transition duration-200 ${
+    isActive
+      ? "bg-piel-navy text-white shadow-[0_6px_16px_-8px_rgb(30_26_71/0.7)]"
+      : "text-piel-navy/70 hover:bg-white hover:text-piel-navy"
+  }`;
+}
+
+const segmentTrack = "grid gap-1 rounded-full bg-piel-offwhite p-1 ring-1 ring-inset ring-piel-navy/[0.06]";
 
 export default function AmountSelector({
   options,
@@ -77,12 +118,14 @@ export default function AmountSelector({
     custom <= customAmountRange.max;
   const oneTimeAmount = isCustom ? (customValid ? custom : null) : selected;
 
+  let step = 0;
+
   return (
-    <div>
+    <div className="flex flex-col gap-7">
       {allowOneTime && (
-        <>
-          <span className="mb-3 block text-sm font-semibold text-piel-text">Elegí la modalidad</span>
-          <div className="mb-6 flex flex-wrap gap-3">
+        <div>
+          <StepLabel n={++step}>Elegí la modalidad</StepLabel>
+          <div className={`${segmentTrack} grid-cols-2`}>
             {FREQUENCIES.map((item) => {
               const isActive = frequency === item.value;
               return (
@@ -91,113 +134,101 @@ export default function AmountSelector({
                   type="button"
                   onClick={() => onFrequencyChange(item.value)}
                   aria-pressed={isActive}
-                  className={`rounded-full border-2 px-5 py-2 text-sm font-semibold transition ${
-                    isActive
-                      ? "border-piel-navy bg-piel-navy text-white"
-                      : "border-piel-navy/25 text-piel-navy hover:border-piel-navy"
-                  }`}
+                  className={segment(isActive)}
                 >
                   {item.label}
                 </button>
               );
             })}
           </div>
-        </>
+        </div>
       )}
 
-      <span className="block text-sm font-semibold text-piel-text">
-        {isMonthly ? "Elegí tu aporte mensual" : "Elegí un monto"}
-      </span>
-      <div className={`mt-3 grid gap-3 ${allowCustom ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
-        {options.map((option) => {
-          const isActive = !(allowCustom && isCustom) && selected === option.value;
-          return (
-            <div key={option.value} className="flex flex-col items-center gap-1">
+      <div>
+        <StepLabel n={++step}>{isMonthly ? "Elegí tu aporte mensual" : "Elegí un monto"}</StepLabel>
+        <div className={`grid gap-3 ${allowCustom ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
+          {options.map((option) => {
+            const isActive = !(allowCustom && isCustom) && selected === option.value;
+            return (
               <button
+                key={option.value}
                 type="button"
                 onClick={() => onSelect(option.value)}
                 aria-pressed={isActive}
                 aria-label={`${option.label} — ${suffix}`}
-                className={optionClass(isActive)}
+                className={amountTile(isActive)}
               >
-                {option.label}
+                {isActive && <Check />}
+                <span className="font-heading text-lg font-bold tabular-nums leading-none sm:text-xl">
+                  {option.label}
+                </span>
+                {/* PIEL pidió que debajo de cada monto se aclare la modalidad. */}
+                <span aria-hidden className={`mt-1.5 text-[0.7rem] ${isActive ? "text-white/70" : "text-piel-text/55"}`}>
+                  {suffix}
+                </span>
               </button>
-              {/* PIEL pidió que debajo de cada monto se aclare la modalidad. */}
-              <span aria-hidden className="text-xs text-piel-text/60">
-                {suffix}
-              </span>
-            </div>
-          );
-        })}
-        {allowCustom && (
-          <div className="flex flex-col items-center gap-1">
+            );
+          })}
+          {allowCustom && (
             <button
               type="button"
               onClick={onCustomSelect}
               aria-pressed={isCustom}
               aria-controls="donation-custom-amount"
-              className={optionClass(isCustom)}
+              className={amountTile(isCustom)}
             >
-              Otro monto
+              {isCustom && <Check />}
+              <span className="text-sm font-bold leading-none">Otro monto</span>
+              <span aria-hidden className={`mt-1.5 text-[0.7rem] ${isCustom ? "text-white/70" : "text-piel-text/55"}`}>
+                el que elijas
+              </span>
             </button>
-            <span aria-hidden className="text-xs text-piel-text/60">
-              el que elijas
-            </span>
+          )}
+        </div>
+
+        {allowCustom && isCustom && customAmountRange && (
+          <div className="animate-piel-fade mt-4">
+            <label htmlFor="donation-custom-amount" className="block text-sm font-medium text-piel-text/80">
+              ¿Cuánto querés donar?
+            </label>
+            <div className="relative mt-2">
+              <span
+                aria-hidden
+                className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 font-heading text-2xl font-bold text-piel-navy/50"
+              >
+                $
+              </span>
+              <input
+                id="donation-custom-amount"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                autoFocus
+                placeholder={miles.format(customAmountRange.min * 5)}
+                value={customAmount ? miles.format(Number(customAmount)) : ""}
+                // Solo dígitos: los puntos de miles se agregan solos al mostrarlo.
+                onChange={(e) => onCustomChange(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 9))}
+                aria-describedby="donation-custom-hint"
+                aria-invalid={customAmount !== "" && !customValid}
+                className="w-full rounded-2xl border-2 border-piel-navy/15 bg-piel-offwhite/60 py-3.5 pl-11 pr-4 font-heading text-2xl font-bold tabular-nums text-piel-navy transition placeholder:font-sans placeholder:text-lg placeholder:font-normal placeholder:text-piel-text/30 focus:border-piel-navy focus:bg-white focus:outline-none focus:ring-4 focus:ring-piel-blue-soft/30"
+              />
+            </div>
+            <p
+              id="donation-custom-hint"
+              className={`mt-2 text-xs ${
+                customAmount !== "" && !customValid ? "font-medium text-red-700" : "text-piel-text/60"
+              }`}
+            >
+              Desde {pesos.format(customAmountRange.min)} hasta {pesos.format(customAmountRange.max)}.
+            </p>
           </div>
         )}
       </div>
 
-      {allowCustom && isCustom && customAmountRange && (
-        <div className="mt-5">
-          <label htmlFor="donation-custom-amount" className="block text-sm font-semibold text-piel-text">
-            ¿Cuánto querés donar?
-          </label>
-          <div className="relative mt-2 max-w-xs">
-            <span
-              aria-hidden
-              className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-piel-navy/60"
-            >
-              $
-            </span>
-            <input
-              id="donation-custom-amount"
-              type="text"
-              inputMode="numeric"
-              autoComplete="off"
-              autoFocus
-              placeholder={miles.format(customAmountRange.min * 5)}
-              value={customAmount ? miles.format(Number(customAmount)) : ""}
-              // Solo dígitos: los puntos de miles se agregan solos al mostrarlo.
-              onChange={(e) => onCustomChange(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 9))}
-              aria-describedby="donation-custom-hint"
-              aria-invalid={customAmount !== "" && !customValid}
-              className="w-full rounded-full border-2 border-piel-navy/25 py-2.5 pl-9 pr-4 text-lg font-semibold tabular-nums text-piel-navy transition placeholder:font-normal placeholder:text-piel-text/35 focus:border-piel-navy focus:outline-none"
-            />
-          </div>
-          <p
-            id="donation-custom-hint"
-            className={`mt-2 text-xs ${
-              customAmount !== "" && !customValid ? "font-medium text-red-700" : "text-piel-text/60"
-            }`}
-          >
-            Desde {pesos.format(customAmountRange.min)} hasta {pesos.format(customAmountRange.max)}.
-          </p>
-        </div>
-      )}
-
-      {!isMonthly && oneTimeAmount !== null && (
-        <p aria-live="polite" className="mt-4 text-sm text-piel-text/80">
-          Vas a donar <strong>{pesos.format(oneTimeAmount)} por única vez</strong>. El pago se hace en
-          Mercado Pago, y no hace falta tener cuenta.
-        </p>
-      )}
-
       {isMonthly && (
-        <>
-          <span className="mt-6 block text-sm font-semibold text-piel-text">
-            ¿Durante cuánto tiempo?
-          </span>
-          <div className="mt-3 grid grid-cols-3 gap-3">
+        <div>
+          <StepLabel n={++step}>¿Durante cuánto tiempo?</StepLabel>
+          <div className={`${segmentTrack} grid-cols-3`}>
             {durations.map((duration) => {
               const isActive = selectedMonths === duration.months;
               return (
@@ -206,21 +237,34 @@ export default function AmountSelector({
                   type="button"
                   onClick={() => onMonthsChange(duration.months)}
                   aria-pressed={isActive}
-                  className={optionClass(isActive)}
+                  className={`${segment(isActive)} px-2 leading-tight`}
                 >
                   {duration.label}
                 </button>
               );
             })}
           </div>
+        </div>
+      )}
 
-          {/* Resumen de lo que se va a cobrar: es un cobro automático, tiene que quedar claro. */}
-          {selected !== null && (
-            <p aria-live="polite" className="mt-4 text-sm text-piel-text/80">
-              Vas a aportar <strong>{pesos.format(selected)} por mes</strong>
+      {/* Resumen de lo que se va a cobrar: sobre todo en el mensual, que es un cobro
+          automático, tiene que quedar claro. */}
+      {(isMonthly ? selected !== null : oneTimeAmount !== null) && (
+        <div
+          aria-live="polite"
+          className="flex gap-3 rounded-2xl bg-gradient-to-br from-piel-blue-soft/20 to-piel-cream/50 p-4 text-sm leading-relaxed text-piel-text/85 ring-1 ring-inset ring-piel-navy/[0.06]"
+        >
+          <span aria-hidden className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-piel-burgundy shadow-sm">
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+              <path d="M12 20s-7.5-4.6-7.5-10.1A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20Z" />
+            </svg>
+          </span>
+          {isMonthly && selected !== null ? (
+            <p className="no-justify">
+              Vas a aportar <strong className="text-piel-navy">{pesos.format(selected)} por mes</strong>
               {selectedMonths !== null ? (
                 <>
-                  {" "}durante <strong>{selectedMonths} meses</strong> (
+                  {" "}durante <strong className="text-piel-navy">{selectedMonths} meses</strong> (
                   {pesos.format(selected * selectedMonths)} en total). Mercado Pago lo cobra
                   automáticamente cada mes y la suscripción termina sola.
                 </>
@@ -228,27 +272,36 @@ export default function AmountSelector({
                 <>. Mercado Pago lo cobra automáticamente cada mes, hasta que lo des de baja.</>
               )}
             </p>
+          ) : (
+            oneTimeAmount !== null && (
+              <p className="no-justify">
+                Vas a donar <strong className="text-piel-navy">{pesos.format(oneTimeAmount)} por única vez</strong>. El
+                pago se hace en Mercado Pago, y no hace falta tener cuenta.
+              </p>
+            )
           )}
+        </div>
+      )}
 
-          {/* El aporte mensual es una suscripción de Mercado Pago: se autoriza y se
-              cancela desde la cuenta de MP de quien dona. */}
-          <p className="no-justify mt-3 max-w-xl text-xs leading-relaxed text-piel-text/65">
-            Para el aporte mensual vas a ingresar con tu cuenta de Mercado Pago. Podés darlo de
-            baja cuando quieras desde esa cuenta
-            {bajaMensualEmail ? (
-              <>
-                {" "}o escribiendo a{" "}
-                <a
-                  href={`mailto:${bajaMensualEmail}`}
-                  className="font-semibold text-piel-navy underline underline-offset-2"
-                >
-                  {bajaMensualEmail}
-                </a>
-              </>
-            ) : null}
-            .
-          </p>
-        </>
+      {/* El aporte mensual es una suscripción de Mercado Pago: se autoriza y se
+          cancela desde la cuenta de MP de quien dona. */}
+      {isMonthly && (
+        <p className="no-justify -mt-3 text-xs leading-relaxed text-piel-text/60">
+          Para el aporte mensual vas a ingresar con tu cuenta de Mercado Pago. Podés darlo de baja
+          cuando quieras desde esa cuenta
+          {bajaMensualEmail ? (
+            <>
+              {" "}o escribiendo a{" "}
+              <a
+                href={`mailto:${bajaMensualEmail}`}
+                className="font-semibold text-piel-navy underline underline-offset-2"
+              >
+                {bajaMensualEmail}
+              </a>
+            </>
+          ) : null}
+          .
+        </p>
       )}
     </div>
   );

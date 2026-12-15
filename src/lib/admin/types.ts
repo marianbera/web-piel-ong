@@ -84,7 +84,6 @@ export const COLLECTIONS = [
   "hero",
   "equipo",
   "prensa",
-  "historias",
   "logos",
   "premios",
   "obras-sociales",

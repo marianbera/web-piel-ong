@@ -294,3 +294,61 @@ h1 {
 
 /* TODO(PIEL): incorporar las texturas raster del brandbook (papel claro + tela navy)
    como background-image una vez entregados los archivos. Por ahora se usan colores planos. */
+
+/* Entrada de los menús desplegables mobile: el fondo aparece y la hoja baja un
+   poco desde la barra. Se apagan con prefers-reduced-motion. */
+@keyframes piel-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes piel-sheet {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes piel-drawer {
+  from {
+    opacity: 0;
+    transform: translate3d(-16px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@utility animate-piel-fade {
+  animation: piel-fade 0.2s ease-out both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility animate-piel-sheet {
+  animation: piel-sheet 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transform-origin: top center;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility animate-piel-drawer {
+  animation: piel-drawer 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}

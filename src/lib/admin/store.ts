@@ -32,13 +32,19 @@ import type {
  */
 
 /** Ruta del JSON de cada colección dentro del contenedor. */
-const blobPath = (name: CollectionName) => `contenido/${name}.json`;
+/**
+ * Las historias ya no se editan desde el panel, pero la página pública sigue
+ * mostrando lo que se haya guardado antes.
+ */
+type BlobName = CollectionName | "historias";
+
+const blobPath = (name: BlobName) => `contenido/${name}.json`;
 
 export function isStoreConfigured() {
   return isAzureBlobConfigured();
 }
 
-async function read<T>(name: CollectionName, seed: T): Promise<T> {
+async function read<T>(name: BlobName, seed: T): Promise<T> {
   if (!isStoreConfigured()) return seed;
 
   try {
@@ -179,8 +185,6 @@ export async function getCollection(name: CollectionName) {
       return getTeamGroups();
     case "prensa":
       return getPressItems();
-    case "historias":
-      return getStories();
     case "logos":
       return getLogos();
     case "premios":

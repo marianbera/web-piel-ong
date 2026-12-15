@@ -38,7 +38,7 @@ export default function ImageField({ value, onChange, label, help, shape = "squa
   return (
     <div>
       <span className="block text-sm font-medium text-piel-navy">{label}</span>
-      <div className="mt-2 flex items-center gap-4">
+      <div className="mt-2 flex flex-wrap items-center gap-4">
         <div
           className={`relative shrink-0 overflow-hidden rounded-2xl border border-white/80 bg-white/50 shadow-[0_6px_18px_-8px_rgb(30_26_71/0.35)] ${
             shape === "wide" ? "h-20 w-36" : "h-20 w-20"
@@ -53,12 +53,12 @@ export default function ImageField({ value, onChange, label, help, shape = "squa
           )}
         </div>
 
-        <div className="flex flex-col items-start gap-2">
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
           <input
             ref={inputRef}
             type="file"
             accept="image/jpeg,image/png,image/webp"
-            className="text-sm text-piel-text/70 file:mr-3 file:cursor-pointer file:rounded-full file:border-0 file:bg-piel-navy file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white file:shadow-[inset_0_1px_0_rgb(255_255_255/0.2)] file:transition hover:file:bg-piel-navy/85"
+            className="w-full min-w-0 max-w-full text-sm text-piel-text/70 file:mr-3 file:cursor-pointer file:rounded-full file:border-0 file:bg-piel-navy file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white file:shadow-[inset_0_1px_0_rgb(255_255_255/0.2)] file:transition hover:file:bg-piel-navy/85"
             onChange={(event) => {
               const file = event.target.files?.[0];
               if (file) void upload(file);

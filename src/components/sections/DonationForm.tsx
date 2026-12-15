@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import AmountSelector from "@/components/sections/AmountSelector";
+import AmountSelector, { StepLabel } from "@/components/sections/AmountSelector";
+import { HeartIcon } from "@/components/ui/icons";
 import type {
   AmountOption,
   DonationFrequency,
@@ -10,6 +11,11 @@ import type {
 } from "@/types/donation";
 
 type Status = "idle" | "loading" | "error";
+
+const pesos = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
+
+const inputClass =
+  "mt-2 w-full rounded-2xl border border-piel-navy/15 bg-piel-offwhite/60 px-4 py-3 text-sm text-piel-text transition placeholder:text-piel-text/35 focus:border-piel-navy focus:bg-white focus:outline-none focus:ring-4 focus:ring-piel-blue-soft/30";
 
 interface DonationFormProps {
   amountOptions: AmountOption[];
@@ -43,6 +49,11 @@ export default function DonationForm({
   const usingCustom = isCustom && frequency === "unica" && Boolean(customAmountRange);
   const [status, setStatus] = useState<Status>("idle");
   const [errorMessage, setErrorMessage] = useState("");
+
+  // Monto que se muestra en el botón. El número del paso "Tus datos" sigue a los
+  // pasos del selector: modalidad (si hay), monto y duración (solo en el mensual).
+  const buttonAmount = usingCustom ? Number(customAmount) || null : selectedAmount;
+  const dataStep = (allowOneTime ? 1 : 0) + 1 + (frequency === "mensual" ? 1 : 0) + 1;
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -98,7 +109,7 @@ export default function DonationForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-10 flex max-w-xl flex-col gap-6">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-7">
       <AmountSelector
         options={amountOptions}
         selected={selectedAmount}
@@ -120,43 +131,81 @@ export default function DonationForm({
         bajaMensualEmail={bajaMensualEmail}
       />
 
-      <div>
-        <label htmlFor="donor-name" className="block text-sm font-semibold text-piel-text">
-          Nombre completo
-        </label>
-        <input
-          id="donor-name"
-          type="text"
-          required
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="mt-2 w-full rounded-full border border-piel-navy/20 px-4 py-2 text-sm text-piel-text focus:outline-none focus:ring-2 focus:ring-piel-navy"
-        />
+      <div className="border-t border-piel-navy/[0.07] pt-6">
+        <StepLabel n={dataStep}>Tus datos</StepLabel>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="donor-name" className="block text-xs font-medium text-piel-text/70">
+              Nombre completo
+            </label>
+            <input
+              id="donor-name"
+              type="text"
+              required
+              autoComplete="name"
+              placeholder="Como figura en tu documento"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label htmlFor="donor-email" className="block text-xs font-medium text-piel-text/70">
+              Email
+            </label>
+            <input
+              id="donor-email"
+              type="email"
+              required
+              autoComplete="email"
+              inputMode="email"
+              placeholder="nombre@correo.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+        </div>
       </div>
 
+      {status === "error" && (
+        <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700 ring-1 ring-inset ring-red-200">
+          {errorMessage}
+        </p>
+      )}
+
       <div>
-        <label htmlFor="donor-email" className="block text-sm font-semibold text-piel-text">
-          Email
-        </label>
-        <input
-          id="donor-email"
-          type="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="mt-2 w-full rounded-full border border-piel-navy/20 px-4 py-2 text-sm text-piel-text focus:outline-none focus:ring-2 focus:ring-piel-navy"
-        />
+        <button
+          type="submit"
+          disabled={status === "loading"}
+          className="group flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-secondary px-5 py-4 text-[0.95rem] sm:gap-2.5 sm:px-8 sm:text-base font-semibold text-white shadow-[0_14px_30px_-14px_rgb(138_31_62/0.9)] transition hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-14px_rgb(138_31_62/0.9)] disabled:translate-y-0 disabled:opacity-60"
+        >
+          {status === "loading" ? (
+            <>
+              <span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+              Procesando…
+            </>
+          ) : (
+            <>
+              <HeartIcon aria-hidden className="h-5 w-5 transition group-hover:scale-110" />
+              {submitLabel}
+              {buttonAmount ? (
+                <span className="font-normal text-white/80">
+                  · {pesos.format(buttonAmount)}
+                  {frequency === "mensual" ? "/mes" : ""}
+                </span>
+              ) : null}
+            </>
+          )}
+        </button>
+        <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-piel-text/55">
+          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <rect x="5" y="11" width="14" height="9" rx="2" />
+            <path strokeLinecap="round" d="M8 11V8a4 4 0 018 0v3" />
+          </svg>
+          Pago seguro a través de Mercado Pago
+        </p>
       </div>
-
-      {status === "error" && <p className="text-sm font-medium text-red-700">{errorMessage}</p>}
-
-      <button
-        type="submit"
-        disabled={status === "loading"}
-        className="self-start rounded-full bg-secondary px-8 py-3 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
-      >
-        {status === "loading" ? "Procesando..." : submitLabel}
-      </button>
     </form>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Hero from "@/components/sections/Hero";
 import ImageField from "@/components/panel/ImageField";
 import RowShell from "@/components/panel/RowShell";
@@ -27,7 +27,6 @@ const LINK_SUGERIDOS = [
   { href: "/quienes-somos/nosotros", label: "Nosotros" },
   { href: "/como-acceder/consultas", label: "Solicitar consulta" },
   { href: "/labio-leporino", label: "Labio leporino" },
-  { href: "/historias", label: "Historias" },
   { href: "/se-parte", label: "Sé parte" },
 ];
 
@@ -109,6 +108,48 @@ function SlideThumb({ slide }: { slide: AdminHeroSlide }) {
   );
 }
 
+/** Ancho (px) al que se dibuja el carrusel antes de achicarlo: el de una pantalla de escritorio. */
+const PREVIEW_WIDTH = 1280;
+
+/**
+ * Dibuja su contenido al ancho de un escritorio y lo achica para que entre en el
+ * contenedor: se ve igual que en el sitio, pero sin ocupar toda la pantalla.
+ */
+function ScaledPreview({ children }: { children: ReactNode }) {
+  const outer = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.5);
+  const [height, setHeight] = useState(0);
+
+  useEffect(() => {
+    const o = outer.current;
+    const i = inner.current;
+    if (!o || !i) return;
+    const update = () => {
+      const s = o.clientWidth / PREVIEW_WIDTH;
+      setScale(s);
+      setHeight(i.offsetHeight * s);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(o);
+    observer.observe(i);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={outer} className="relative overflow-hidden" style={{ height: height || undefined }}>
+      <div
+        ref={inner}
+        className="origin-top-left"
+        style={{ width: PREVIEW_WIDTH, transform: `scale(${scale})` }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Editor del carrusel del inicio: fotos, textos y botón de cada diapositiva.
  * Arriba se ve el carrusel real (el mismo componente de la home) con lo que se
@@ -148,9 +189,20 @@ export default function HeroEditor({ initial }: { initial: AdminHeroSlide[] }) {
           </button>
         </div>
         {showPreview && preview.length > 0 && (
-          <div className="pointer-events-auto overflow-hidden rounded-[1.5rem]">
-            {/* La key reinicia el carrusel cuando cambia la cantidad de diapositivas. */}
-            <Hero key={preview.length} slides={preview} />
+          <div className="mx-auto max-w-3xl overflow-hidden rounded-2xl border border-white/80 bg-white/70 shadow-[0_20px_50px_-24px_rgb(30_26_71/0.55)]">
+            {/* Barra de navegador, para que se lea como "así se ve la web". */}
+            <div className="flex items-center gap-1.5 border-b border-piel-navy/10 px-3 py-2">
+              <span className="h-2.5 w-2.5 rounded-full bg-piel-burgundy/60" />
+              <span className="h-2.5 w-2.5 rounded-full bg-piel-blue-soft/80" />
+              <span className="h-2.5 w-2.5 rounded-full bg-piel-navy/25" />
+              <span className="ml-3 truncate rounded-full bg-piel-navy/5 px-3 py-0.5 text-[0.65rem] text-piel-text/55">
+                asociacion-piel.org.ar
+              </span>
+            </div>
+            <ScaledPreview>
+              {/* La key reinicia el carrusel cuando cambia la cantidad de diapositivas. */}
+              <Hero key={preview.length} slides={preview} />
+            </ScaledPreview>
           </div>
         )}
       </section>

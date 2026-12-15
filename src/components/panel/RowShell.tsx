@@ -23,9 +23,9 @@ export default function RowShell({
   aside?: ReactNode;
 }) {
   return (
-    <li className={cardClass}>
+    <li className={`${cardClass} min-w-0`}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-piel-navy/10 pb-4">
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 flex-1 basis-40 items-center gap-3">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-piel-navy text-xs font-bold text-white tabular-nums">
             {index + 1}
           </span>
@@ -52,12 +52,12 @@ export default function RowShell({
         </div>
       </div>
       {aside ? (
-        <div className="mt-5 grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-          <div className="grid content-start gap-4">{children}</div>
+        <div className="mt-5 grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+          <div className="grid min-w-0 content-start gap-4">{children}</div>
           <div>{aside}</div>
         </div>
       ) : (
-        <div className="mt-5 grid gap-4">{children}</div>
+        <div className="mt-5 grid min-w-0 gap-4">{children}</div>
       )}
     </li>
   );
