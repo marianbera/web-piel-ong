@@ -6,17 +6,11 @@ import Reveal from "@/components/ui/Reveal";
 import { donateBlock } from "@/lib/content/home";
 
 /**
- * Interruptor de la pasarela de pago.
- *
- * TODO(PIEL): integración de pagos — cuando Mercado Pago esté conectado, poner
- * esto en `true` y el botón "Donar online" aparece en su lugar reservado, al
- * lado del CTA actual. El hueco ya está contemplado en el layout (la fila de
- * botones es un flex-wrap), así que no hay que rediseñar nada.
- *
- * Se deja apagado a propósito: un botón de donación que no cobra es peor que
- * no tenerlo.
+ * Botón "Donar online", al lado del CTA principal. Activado en dic. 2026, con
+ * Mercado Pago conectado. Para ocultarlo, poner `false`: la fila de botones es un
+ * flex-wrap, así que el layout no cambia.
  */
-const ONLINE_PAYMENTS_ENABLED = false;
+const ONLINE_PAYMENTS_ENABLED = true;
 
 /**
  * Banda de donación (fuente 1.4 del doc de contenido). Cierra la Home y la

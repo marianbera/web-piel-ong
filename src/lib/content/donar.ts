@@ -60,16 +60,16 @@ export const donarContent: DonarPageContent = {
 };
 
 /**
- * Datos para donar por transferencia bancaria.
- * TODO(PIEL): faltan el CBU, el alias y el CUIT reales. Mientras los campos estén
- * vacíos, el bloque no se muestra en la página.
+ * Datos para donar por transferencia bancaria (los pasó PIEL en dic. 2026).
+ * Un campo vacío no se muestra; si quedan todos vacíos, el bloque no aparece.
  */
 export const datosBancarios = {
-  titular: "Asociación PIEL",
-  cbu: "",
-  alias: "",
-  cuit: "",
-  banco: "",
+  titular: "PIEL ASOC CIV SIN F DE LUCRO",
+  banco: "Santander",
+  cuenta: "Cuenta Corriente en Pesos 519-000665/7",
+  cbu: "0720519420000000066572",
+  alias: "ASOCIACION.PIEL",
+  cuit: "30-63405503-3",
 };
 
 /**

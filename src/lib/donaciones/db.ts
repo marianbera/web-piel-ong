@@ -397,6 +397,8 @@ export async function esReferenciaDeSuscripcion(referencia: string) {
  */
 export async function importarPagoHistorico(pago: {
   paymentId: string;
+  /** `external_reference` del pago: si coincide con una donación pendiente del sitio, se completa esa. */
+  referencia: string | null;
   creadoEn: string;
   nombre: string;
   email: string;
@@ -410,6 +412,24 @@ export async function importarPagoHistorico(pago: {
 }) {
   await ensureSchema();
   const sql = client();
+
+  // Donación iniciada desde este sitio cuyo aviso de MP no llegó (por ejemplo, sin
+  // webhook): se completa la fila que ya existe, con el nombre que dejó la persona.
+  if (pago.referencia && pago.frecuencia === "unica") {
+    const completadas = await sql`
+      UPDATE donaciones SET
+        estado         = ${pago.estado},
+        mp_payment_id  = ${pago.paymentId},
+        mp_status      = ${pago.mpStatus},
+        metodo_pago    = ${pago.metodoPago},
+        monto          = ${pago.monto},
+        actualizado_en = now()
+      WHERE referencia = ${pago.referencia} AND mp_payment_id IS NULL
+      RETURNING id
+    `;
+    if (completadas.length > 0) return;
+  }
+
   await sql`
     INSERT INTO donaciones (
       creado_en, actualizado_en, nombre, email, monto, moneda, frecuencia, tipo, estado,
@@ -440,6 +460,8 @@ export async function importarPagoHistorico(pago: {
  */
 export async function importarSuscripcionHistorica(datos: {
   preapprovalId: string;
+  /** `external_reference`: solo se usa para completar un aporte pendiente del sitio sin id de MP. */
+  referencia: string | null;
   creadoEn: string;
   nombre: string;
   email: string;
@@ -462,6 +484,9 @@ export async function importarSuscripcionHistorica(datos: {
       nombre            = CASE WHEN nombre = 'Sin nombre' THEN ${datos.nombre} ELSE nombre END,
       actualizado_en    = now()
     WHERE mp_preapproval_id = ${datos.preapprovalId}
+      -- Aporte iniciado desde este sitio que todavía no tiene id de MP. Las referencias
+      -- del sitio son únicas, a diferencia de las de los planes de MP.
+      OR (${datos.referencia}::text IS NOT NULL AND referencia = ${datos.referencia} AND mp_preapproval_id IS NULL)
     RETURNING id
   `;
   if (actualizadas.length > 0) return;

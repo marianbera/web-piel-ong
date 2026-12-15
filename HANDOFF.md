@@ -13,7 +13,7 @@ Estado al 30/11/2026.
 
 Next.js 15.5 (App Router) + TypeScript + Tailwind. Además del sitio público tiene:
 
-- **API routes**: contacto, donaciones (checkout + webhook de Mercado Pago) y
+- **API routes**: donaciones (checkout + webhook de Mercado Pago) y
   el panel.
 - **Panel de administración** en `/panel` (login propio, protegido por `src/middleware.ts`):
   edita equipo, premios, prensa, logos, coberturas e historias, y muestra las donaciones.
@@ -83,7 +83,6 @@ Para desarrollo local, en `.env.local` (está en `.gitignore`). **Ningún valor 
 | `ADMIN_SESSION_SECRET` | Sí | Firma de la cookie de sesión, 16+ caracteres (`openssl rand -base64 32`). Secreto | Ídem |
 | `HOSTNAME` | Sí | `0.0.0.0`. El servidor standalone escucha en esa dirección | El sitio puede no responder |
 | `SCM_DO_BUILD_DURING_DEPLOYMENT` | Sí | `false`. El paquete llega compilado | Azure intenta compilar y falla |
-| `RESEND_API_KEY` | Para contacto | Envío del formulario de contacto | El formulario responde "no está configurado" |
 
 `PORT` no se carga: la define App Service.
 
@@ -296,11 +295,8 @@ grupos (el rol del equipo web solo es Lector ahí):
 
 ## 8. Otros pendientes técnicos
 
-- **Botón "Donar online" del hub Sé parte:** depende de `ONLINE_PAYMENTS_ENABLED = false`
-  en `src/components/sections/DonateBand.tsx`. Ponerlo en `true` cuando MP esté andando.
-- **Remitente del formulario de contacto:** `web@asociacion-piel.org.ar` en
-  `src/app/api/contacto/route.ts`; hay que verificar el dominio en Resend (registros DNS
-  que se cargan en la misma zona).
+- **Contacto sin formulario:** la página de Contacto tiene botones que abren el mail de la
+  persona (`mailto:`) y WhatsApp. No hay servicio de envío de emails que configurar.
 - **Meta Pixel** (`src/components/analytics/`): va en el layout del sitio público (no en
   el panel) y solo en builds de producción. Verificarlo en Azure con la extensión *Meta
   Pixel Helper* o en *Events Manager → Probar eventos*.

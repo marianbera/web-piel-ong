@@ -158,6 +158,7 @@ async function main() {
     const estado: EstadoDonacion = mapearEstado(p.status ?? "unknown");
     return {
       paymentId: String(p.id),
+      referencia: p.external_reference || null,
       creadoEn: p.date_created,
       nombre:
         [
@@ -215,6 +216,7 @@ async function main() {
   for (const s of suscripciones) {
     await importarSuscripcionHistorica({
       preapprovalId: String(s.id),
+      referencia: s.external_reference || null,
       creadoEn: s.date_created,
       nombre: nombreDe(s.payer_first_name, s.payer_last_name),
       email: s.payer_email || emailPorSuscripcion.get(String(s.id)) || "",

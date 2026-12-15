@@ -34,6 +34,7 @@ export default function DonarPage() {
   const bankRows = [
     { label: "Titular", value: datosBancarios.titular },
     { label: "Banco", value: datosBancarios.banco },
+    { label: "Cuenta", value: datosBancarios.cuenta },
     { label: "CBU", value: datosBancarios.cbu },
     { label: "Alias", value: datosBancarios.alias },
     { label: "CUIT", value: datosBancarios.cuit },
