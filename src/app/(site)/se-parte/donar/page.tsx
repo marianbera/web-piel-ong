@@ -171,18 +171,19 @@ export default async function DonarPage() {
                   <ShieldIcon aria-hidden className="h-4 w-4 text-piel-blue" />
                   Mensual: lo das de baja cuando quieras
                 </li>
-                {hayTransferencia && (
-                  <li>
-                    <a
-                      href="#transferencia"
-                      className="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1.5 ring-1 ring-piel-navy/5 transition hover:bg-white"
-                    >
-                      También por transferencia
-                      <span aria-hidden>↓</span>
-                    </a>
-                  </li>
-                )}
               </ul>
+
+              {hayTransferencia && (
+                <div className="mt-8 flex justify-center">
+                  <a
+                    href="#transferencia"
+                    className="group inline-flex items-center gap-2.5 rounded-full bg-piel-blue px-8 py-3.5 text-base font-semibold text-white shadow-[0_12px_28px_-14px_rgb(43_116_182/0.9)] transition hover:-translate-y-0.5 hover:bg-piel-navy"
+                  >
+                    También por transferencia
+                    <span aria-hidden className="transition-transform group-hover:translate-y-0.5">↓</span>
+                  </a>
+                </div>
+              )}
             </div>
           </div>
         </div>
