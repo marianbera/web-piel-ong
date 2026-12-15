@@ -615,7 +615,9 @@ export async function cerrarConexion() {
 
 /*
  * El panel muestra solo lo que Mercado Pago conoce: donaciones con id de pago y
- * aportes mensuales con id de suscripción. Las filas que se crean al tocar
+ * aportes mensuales autorizados alguna vez (con id de suscripción y que no estén
+ * "pendiente"). Un aporte pendiente es alguien que llegó a MP y lo cerró sin
+ * autorizar: no hay compromiso ni plata, así que no se muestra. Las filas que se crean al tocar
  * "Donar" (ver crearDonacionPendiente) quedan en la base para guardar el nombre
  * y la duración elegidos, pero si la persona cierra MP sin pagar nunca reciben
  * un id y no aparecen. Un pago en efectivo o transferencia sin acreditar sí
@@ -739,7 +741,7 @@ export async function obtenerEstadisticas(): Promise<EstadisticasDonaciones> {
     sql`
       SELECT to_char(date_trunc('month', creado_en), 'YYYY-MM') AS mes, COUNT(*) AS altas
       FROM suscripciones
-      WHERE mp_preapproval_id IS NOT NULL
+      WHERE mp_preapproval_id IS NOT NULL AND estado <> 'pendiente'
         AND creado_en >= date_trunc('month', now()) - interval '11 months'
       GROUP BY 1
     `,
@@ -764,7 +766,7 @@ export async function obtenerEstadisticas(): Promise<EstadisticasDonaciones> {
     `,
     sql`
       SELECT estado AS clave, COUNT(*) AS cantidad, COALESCE(SUM(monto), 0) AS monto
-      FROM suscripciones WHERE mp_preapproval_id IS NOT NULL GROUP BY estado
+      FROM suscripciones WHERE mp_preapproval_id IS NOT NULL AND estado <> 'pendiente' GROUP BY estado
     `,
   ]);
 
@@ -796,7 +798,7 @@ export async function listarSuscripciones(): Promise<Suscripcion[]> {
   const sql = client();
   const filas = await sql`
     SELECT * FROM suscripciones
-    WHERE mp_preapproval_id IS NOT NULL
+    WHERE mp_preapproval_id IS NOT NULL AND estado <> 'pendiente'
     ORDER BY creado_en DESC
   `;
   return filas as unknown as Suscripcion[];

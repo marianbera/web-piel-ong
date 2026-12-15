@@ -12,7 +12,8 @@ import type {
 import {
   ESTADO_ESTILO,
   SUSCRIPCION_ESTILO,
-  fecha,
+  fechaCorta,
+  hora24,
   modalidad,
   nombreMedio,
   pesos,
@@ -118,7 +119,7 @@ function Encabezado<K extends string>({
   const siguiente: Direccion = activo ? (orden.direccion === "asc" ? "desc" : "asc") : primero;
   return (
     <th
-      className={`px-5 py-3.5 font-semibold ${derecha ? "text-right" : ""}`}
+      className={`whitespace-nowrap px-5 py-3.5 font-semibold ${derecha ? "text-right" : ""}`}
       aria-sort={activo ? (orden.direccion === "asc" ? "ascending" : "descending") : "none"}
     >
       <button
@@ -313,6 +314,16 @@ function Paginacion({
   );
 }
 
+/** Fecha arriba y, si hay, la hora debajo (24 h), más chica. */
+function CeldaFecha({ valor, conHora = true }: { valor: Date; conHora?: boolean }) {
+  return (
+    <td className="whitespace-nowrap px-5 py-3 tabular-nums">
+      <span className="block text-[0.8125rem] font-medium text-piel-navy">{fechaCorta(valor)}</span>
+      {conHora && <span className="block text-xs text-piel-text/55">{hora24.format(valor)} h</span>}
+    </td>
+  );
+}
+
 const theadClass = "border-b border-piel-navy/10 text-xs uppercase tracking-wide text-piel-text/55";
 const filaClass = "border-b border-piel-navy/5 transition last:border-0 hover:bg-white/50";
 
@@ -442,9 +453,7 @@ export function TablaDonaciones({ donaciones }: { donaciones: Donacion[] }) {
             {filas.length === 0 && <SinResultados colSpan={7} />}
             {visibles.map((donacion) => (
               <tr key={donacion.id} className={filaClass}>
-                <td className="whitespace-nowrap px-5 py-3 tabular-nums text-piel-text/70">
-                  {fecha.format(new Date(donacion.creado_en))}
-                </td>
+                <CeldaFecha valor={new Date(donacion.creado_en)} />
                 <td className="px-5 py-3">
                   <span className="block font-medium text-piel-navy">{donacion.nombre}</span>
                   <span className="block text-xs text-piel-text/60">{donacion.email}</span>
@@ -484,12 +493,11 @@ export function TablaDonaciones({ donaciones }: { donaciones: Donacion[] }) {
 
 // ---- Aportes mensuales ----
 
-type ClaveAporte = "alta" | "donante" | "monto" | "duracion" | "estado";
+type ClaveAporte = "alta" | "donante" | "monto" | "estado";
 const ORDEN_APORTES: Orden<ClaveAporte> = { clave: "alta", direccion: "desc" };
 
 const ESTADOS_SUSCRIPCION: { valor: EstadoSuscripcion; nombre: string }[] = [
   { valor: "activa", nombre: "Activos" },
-  { valor: "pendiente", nombre: "Pendientes" },
   { valor: "pausada", nombre: "Pausados" },
   { valor: "cancelada", nombre: "Cancelados" },
 ];
@@ -497,14 +505,12 @@ const ESTADOS_SUSCRIPCION: { valor: EstadoSuscripcion; nombre: string }[] = [
 export function TablaAportes({ suscripciones }: { suscripciones: Suscripcion[] }) {
   const [busqueda, setBusqueda] = useState("");
   const [estado, setEstado] = useState("");
-  const [duracion, setDuracion] = useState("");
   const [orden, setOrden] = useState(ORDEN_APORTES);
 
   const filas = useMemo(() => {
     const filtradas = suscripciones.filter(
       (s) =>
         (!estado || s.estado === estado) &&
-        (!duracion || (duracion === "con" ? Boolean(s.meses) : !s.meses)) &&
         coincide(busqueda, s.nombre, s.email, s.mp_preapproval_id, s.referencia)
     );
     return ordenar(filtradas, orden, (s, clave) => {
@@ -515,22 +521,18 @@ export function TablaAportes({ suscripciones }: { suscripciones: Suscripcion[] }
           return s.nombre;
         case "monto":
           return Number(s.monto);
-        case "duracion":
-          // Los que no tienen fecha de fin van al final al ordenar de menor a mayor.
-          return s.meses ?? Number.MAX_SAFE_INTEGER;
         case "estado":
           return s.estado;
       }
     });
-  }, [suscripciones, busqueda, estado, duracion, orden]);
+  }, [suscripciones, busqueda, estado, orden]);
 
-  const { visibles, paginacion } = usePaginacion(filas, JSON.stringify([busqueda, estado, duracion, orden]));
+  const { visibles, paginacion } = usePaginacion(filas, JSON.stringify([busqueda, estado, orden]));
 
-  const hayFiltros = Boolean(busqueda || estado || duracion);
+  const hayFiltros = Boolean(busqueda || estado);
   const limpiar = () => {
     setBusqueda("");
     setEstado("");
-    setDuracion("");
   };
 
   if (suscripciones.length === 0) {
@@ -556,59 +558,30 @@ export function TablaAportes({ suscripciones }: { suscripciones: Suscripcion[] }
           onChange={setEstado}
           opciones={[{ valor: "", nombre: "Todos los estados" }, ...ESTADOS_SUSCRIPCION]}
         />
-        <Selector
-          etiqueta="Duración"
-          valor={duracion}
-          onChange={setDuracion}
-          opciones={[
-            { valor: "", nombre: "Cualquier duración" },
-            { valor: "con", nombre: "Con fecha de fin" },
-            { valor: "sin", nombre: "Sin fecha de fin" },
-          ]}
-        />
       </BarraFiltros>
 
       <div className="glass mt-3 overflow-x-auto rounded-[1.75rem]">
-        <table className="w-full min-w-[54rem] text-left text-sm">
+        <table className="w-full min-w-[46rem] text-left text-sm">
           <thead className={theadClass}>
             <tr>
               <Encabezado clave="alta" primero="desc" {...enc}>Alta</Encabezado>
               <Encabezado clave="donante" {...enc}>Donante</Encabezado>
               <Encabezado clave="monto" primero="desc" derecha {...enc}>Monto por mes</Encabezado>
-              <Encabezado clave="duracion" {...enc}>Duración</Encabezado>
               <Encabezado clave="estado" {...enc}>Estado</Encabezado>
               <th className="px-5 py-3.5 font-semibold">ID de suscripción</th>
             </tr>
           </thead>
           <tbody>
-            {filas.length === 0 && <SinResultados colSpan={6} />}
+            {filas.length === 0 && <SinResultados colSpan={5} />}
             {visibles.map((suscripcion) => (
               <tr key={suscripcion.id} className={filaClass}>
-                <td className="whitespace-nowrap px-5 py-3 tabular-nums text-piel-text/70">
-                  {fecha.format(new Date(suscripcion.creado_en))}
-                </td>
+                <CeldaFecha valor={new Date(suscripcion.creado_en)} />
                 <td className="px-5 py-3">
                   <span className="block font-medium text-piel-navy">{suscripcion.nombre}</span>
                   <span className="block text-xs text-piel-text/60">{suscripcion.email}</span>
                 </td>
                 <td className="whitespace-nowrap px-5 py-3 text-right font-semibold tabular-nums text-piel-navy">
                   {pesos.format(Number(suscripcion.monto))}
-                </td>
-                {/* "Sin fecha de fin" también cubre las suscripciones hechas fuera
-                    del sitio (por ejemplo, desde un plan de MP): no traen duración. */}
-                <td className="whitespace-nowrap px-5 py-3 text-piel-text/70">
-                  {suscripcion.meses ? (
-                    <>
-                      <span className="block">{suscripcion.meses} meses</span>
-                      {suscripcion.fin && (
-                        <span className="block text-xs tabular-nums text-piel-text/60">
-                          hasta el {fecha.format(new Date(suscripcion.fin))}
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    "Sin fecha de fin"
-                  )}
                 </td>
                 <td className="px-5 py-3">
                   <span className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ring-1 ${SUSCRIPCION_ESTILO[suscripcion.estado]}`}>
@@ -729,9 +702,7 @@ export function TablaTransferencias({
             {filas.length === 0 && <SinResultados colSpan={7} />}
             {visibles.map((t) => (
               <tr key={t.id} className={filaClass}>
-                <td className="whitespace-nowrap px-5 py-3 tabular-nums text-piel-text/70">
-                  {fechaDeTransferencia(t.fecha)}
-                </td>
+                <CeldaFecha valor={new Date(`${t.fecha}T12:00:00Z`)} conHora={false} />
                 <td className="px-5 py-3">
                   <span className="block font-medium text-piel-navy">{t.nombre}</span>
                   {(t.email || t.documento) && (

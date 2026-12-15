@@ -72,7 +72,6 @@ export function demoData() {
     ],
     suscripcionesPorEstado: [
       { clave: "activa", cantidad: 31, monto: 262_000 },
-      { clave: "pendiente", cantidad: 3, monto: 24_000 },
       { clave: "pausada", cantidad: 2, monto: 15_000 },
       { clave: "cancelada", cantidad: 8, monto: 61_000 },
     ],
@@ -111,7 +110,7 @@ export function demoData() {
       email: `aporte${i + 1}@ejemplo.com`,
       monto: String([5000, 8000, 10000, 3000, 6000][i]),
       moneda: "ARS",
-      estado: (["activa", "activa", "pendiente", "activa", "cancelada"] as const)[i],
+      estado: (["activa", "activa", "pausada", "activa", "cancelada"] as const)[i],
       referencia: `demo-s-${i}`,
       mp_preapproval_id: `demo-pre-${i}`,
       mp_status: null,

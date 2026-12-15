@@ -12,12 +12,29 @@ export const pesos = new Intl.NumberFormat("es-AR", {
   maximumFractionDigits: 0,
 });
 
-export const fecha = new Intl.DateTimeFormat("es-AR", {
-  day: "2-digit",
-  month: "2-digit",
+// Siempre en hora de Argentina: la tabla se arma en el servidor (Azure, en UTC)
+// y en el navegador, y las dos tienen que mostrar lo mismo.
+const ZONA = "America/Argentina/Buenos_Aires";
+
+const partesDeFecha = new Intl.DateTimeFormat("es-AR", {
+  day: "numeric",
+  month: "short",
   year: "numeric",
+  timeZone: ZONA,
+});
+
+/** "15 dic 2026": la fecha de las tablas (es-AR solo daría "15 de dic de 2026"). */
+export const fechaCorta = (valor: Date) => {
+  const partes = Object.fromEntries(partesDeFecha.formatToParts(valor).map((p) => [p.type, p.value]));
+  return `${partes.day} ${partes.month.replace(".", "")} ${partes.year}`;
+};
+
+/** "18:05": la hora de las tablas, en 24 horas. */
+export const hora24 = new Intl.DateTimeFormat("es-AR", {
   hour: "2-digit",
   minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: ZONA,
 });
 
 export const ESTADO_ESTILO: Record<EstadoDonacion, string> = {

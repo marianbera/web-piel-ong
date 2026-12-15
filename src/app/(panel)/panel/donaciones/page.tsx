@@ -52,7 +52,6 @@ const ESTADOS_DONACION: { clave: EstadoDonacion; nombre: string; color: string; 
 
 const ESTADOS_SUSCRIPCION: { clave: EstadoSuscripcion; nombre: string; color: string; ink?: "dark" }[] = [
   { clave: "activa", nombre: "Activos", color: STATUS.good },
-  { clave: "pendiente", nombre: "Pendientes", color: STATUS.warning, ink: "dark" },
   { clave: "pausada", nombre: "Pausados", color: STATUS.neutral, ink: "dark" },
   { clave: "cancelada", nombre: "Cancelados", color: STATUS.critical },
 ];
