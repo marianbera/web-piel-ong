@@ -16,7 +16,6 @@ import {
   StethoscopeIcon,
 } from "@/components/ui/icons";
 import {
-  bajaAporteMensualEmail,
   datosBancarios,
   DONACION_UNICA_HABILITADA,
   donarContent,
@@ -98,9 +97,6 @@ export default function DonarPage() {
                     </div>
                   </div>
                   <div className="p-5 sm:p-8">
-                    {/* TODO(PIEL): falta definir el correo para dar de baja el aporte mensual
-                        (`bajaAporteMensualEmail` en lib/content/donar.ts). Mientras tanto el
-                        aviso solo menciona la baja desde la cuenta de Mercado Pago. */}
                     <DonationForm
                       amountOptions={amountOptions}
                       durationOptions={durationOptions}
@@ -108,7 +104,6 @@ export default function DonarPage() {
                       customAmountRange={{ min: MONTO_UNICO_MINIMO, max: MONTO_UNICO_MAXIMO }}
                       type="individual"
                       submitLabel="Donar ahora"
-                      bajaMensualEmail={bajaAporteMensualEmail || undefined}
                     />
                   </div>
                 </div>

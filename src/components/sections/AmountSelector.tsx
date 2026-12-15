@@ -25,8 +25,6 @@ interface AmountSelectorProps {
   customAmount: string;
   onCustomSelect: () => void;
   onCustomChange: (digits: string) => void;
-  /** Correo para dar de baja el aporte mensual. Vacío = solo se menciona Mercado Pago. */
-  bajaMensualEmail?: string;
 }
 
 const FREQUENCIES: { value: DonationFrequency; label: string; suffix: string }[] = [
@@ -105,7 +103,6 @@ export default function AmountSelector({
   customAmount,
   onCustomSelect,
   onCustomChange,
-  bajaMensualEmail,
 }: AmountSelectorProps) {
   const suffix = FREQUENCIES.find((item) => item.value === frequency)!.suffix;
   const isMonthly = frequency === "mensual";
@@ -281,27 +278,6 @@ export default function AmountSelector({
             )
           )}
         </div>
-      )}
-
-      {/* El aporte mensual es una suscripción de Mercado Pago: se autoriza y se
-          cancela desde la cuenta de MP de quien dona. */}
-      {isMonthly && (
-        <p className="no-justify -mt-3 text-xs leading-relaxed text-piel-text/60">
-          Para el aporte mensual vas a ingresar con tu cuenta de Mercado Pago. Podés darlo de baja
-          cuando quieras desde esa cuenta
-          {bajaMensualEmail ? (
-            <>
-              {" "}o escribiendo a{" "}
-              <a
-                href={`mailto:${bajaMensualEmail}`}
-                className="font-semibold text-piel-navy underline underline-offset-2"
-              >
-                {bajaMensualEmail}
-              </a>
-            </>
-          ) : null}
-          .
-        </p>
       )}
     </div>
   );

@@ -26,7 +26,6 @@ interface DonationFormProps {
   customAmountRange?: { min: number; max: number };
   type: DonationType;
   submitLabel: string;
-  bajaMensualEmail?: string;
 }
 
 export default function DonationForm({
@@ -36,7 +35,6 @@ export default function DonationForm({
   customAmountRange,
   type,
   submitLabel,
-  bajaMensualEmail,
 }: DonationFormProps) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -130,7 +128,6 @@ export default function DonationForm({
         customAmount={customAmount}
         onCustomSelect={() => setIsCustom(true)}
         onCustomChange={setCustomAmount}
-        bajaMensualEmail={bajaMensualEmail}
       />
 
       <div className="border-t border-piel-navy/[0.07] pt-6">

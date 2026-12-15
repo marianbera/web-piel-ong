@@ -69,8 +69,3 @@ export const datosBancarios = {
   cuit: "30-63405503-3",
 };
 
-/**
- * TODO(PIEL): falta definir a qué correo se escribe para dar de baja el aporte
- * mensual. Cuando esté, reemplazar acá y el aviso aparece bajo los montos.
- */
-export const bajaAporteMensualEmail = "";
