@@ -63,6 +63,13 @@ const nextConfig: NextConfig = {
       },
       // "Guías y materiales" se eliminó: lo más cercano son las preguntas frecuentes.
       { source: "/pacientes/guias", destination: "/pacientes/faq", permanent: true },
+      /**
+       * El sitio anterior vivía en /web: Google lo sigue mostrando y las campañas de
+       * Meta apuntan ahí. Todo lo que cuelgue de /web va a la home. Los parámetros
+       * (fbclid, utm_*) pasan solos, así que el píxel y la atribución no se pierden.
+       */
+      { source: "/web", destination: "/", permanent: true },
+      { source: "/web/:path*", destination: "/", permanent: true },
     ];
   },
 };
