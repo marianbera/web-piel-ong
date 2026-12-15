@@ -5,6 +5,7 @@ import { COLLECTIONS, type CollectionName } from "@/lib/admin/types";
 
 /** Páginas públicas que hay que refrescar cuando cambia cada colección. */
 const AFFECTED_PATHS: Record<CollectionName, string[]> = {
+  hero: ["/"],
   equipo: ["/quienes-somos/equipo"],
   prensa: ["/quienes-somos/prensa"],
   historias: ["/historias"],
@@ -12,6 +13,25 @@ const AFFECTED_PATHS: Record<CollectionName, string[]> = {
   premios: ["/quienes-somos/premios"],
   "obras-sociales": ["/como-acceder/obras-sociales"],
 };
+
+/** El hero no puede quedar vacío ni con diapositivas a medio cargar. */
+function validateHero(data: unknown[]): string | null {
+  if (data.length === 0) return "El carrusel tiene que tener al menos una diapositiva.";
+  for (const [i, raw] of data.entries()) {
+    const slide = (raw ?? {}) as Record<string, unknown>;
+    const n = i + 1;
+    if (typeof slide.image !== "string" || !slide.image.trim())
+      return `A la diapositiva ${n} le falta la foto.`;
+    if (typeof slide.title !== "string" || !slide.title.trim())
+      return `A la diapositiva ${n} le falta el título.`;
+    if (typeof slide.ctaLabel === "string" && slide.ctaLabel.trim()) {
+      const href = typeof slide.ctaHref === "string" ? slide.ctaHref.trim() : "";
+      if (!href.startsWith("/") && !/^https?:\/\//.test(href))
+        return `El link del botón de la diapositiva ${n} tiene que empezar con / o con https://.`;
+    }
+  }
+  return null;
+}
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
@@ -22,6 +42,11 @@ export async function POST(request: Request) {
   }
   if (!Array.isArray(body.data)) {
     return NextResponse.json({ error: "Los datos tienen que ser una lista." }, { status: 400 });
+  }
+
+  if (collection === "hero") {
+    const problem = validateHero(body.data);
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
   }
 
   try {

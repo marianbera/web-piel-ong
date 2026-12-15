@@ -1,7 +1,7 @@
 export type HeroCtaIcon = "heart";
 
 export interface HeroSlide {
-  /** `position`: utilidad de object-position de Tailwind para ajustar el encuadre. */
+  /** `position`: valor CSS de object-position para ajustar el encuadre (p. ej. "center 35%"). */
   image?: { src: string; alt: string; position?: string };
   /** Lado donde se ubica el texto del slide en desktop. Por defecto, derecha. */
   align?: "left" | "right";

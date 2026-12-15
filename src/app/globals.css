@@ -1,5 +1,22 @@
 @import "tailwindcss";
 
+/* Tailwind v4 dejó los botones con cursor: default; volvemos a la mano en todo
+   lo clickeable (los disabled conservan el cursor normal). Va en la capa base
+   para que una clase cursor-* explícita siga ganando. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  label[for],
+  select:not(:disabled),
+  summary,
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  input[type="file"]:not(:disabled),
+  input[type="file"]:not(:disabled)::file-selector-button {
+    cursor: pointer;
+  }
+}
+
 :root {
   --background: #ffffff;
   --foreground: #1a1a2e;
@@ -83,6 +100,106 @@ h1 {
     radial-gradient(30rem 30rem at 88% 85%, rgb(138 31 62 / 0.12) 0%, transparent 65%);
 }
 
+/* ── Liquid glass esmerilado ─────────────────────────────────────────────
+   Superficies translúcidas con desenfoque + saturación del fondo, un brillo
+   interno en el borde superior (el "filo" del vidrio) y una sombra suave.
+   - glass:        claro, para barras, tarjetas y desplegables sobre fondos claros.
+   - glass-strong: más opaco, para menús y diálogos donde el texto es lo principal.
+   - glass-dark:   sobre fondos oscuros (hero, barra lateral del panel).
+   Si el navegador no soporta backdrop-filter, quedan con un fondo casi opaco y
+   el texto se sigue leyendo igual. Con prefers-reduced-transparency, opacos. */
+@utility glass {
+  background-color: rgb(255 255 255 / 0.62);
+  border: 1px solid rgb(255 255 255 / 0.7);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.85),
+    inset 0 -1px 0 0 rgb(30 26 71 / 0.04),
+    0 8px 32px -8px rgb(30 26 71 / 0.14),
+    0 1px 2px 0 rgb(30 26 71 / 0.05);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+
+  @supports not (backdrop-filter: blur(1px)) {
+    background-color: rgb(255 255 255 / 0.95);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: rgb(255 255 255);
+    backdrop-filter: none;
+  }
+}
+
+@utility glass-strong {
+  background-color: rgb(255 255 255 / 0.8);
+  border: 1px solid rgb(255 255 255 / 0.75);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.9),
+    0 24px 48px -12px rgb(30 26 71 / 0.22),
+    0 2px 6px 0 rgb(30 26 71 / 0.06);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+
+  @supports not (backdrop-filter: blur(1px)) {
+    background-color: rgb(255 255 255 / 0.97);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: rgb(255 255 255);
+    backdrop-filter: none;
+  }
+}
+
+@utility glass-dark {
+  background-color: rgb(30 26 71 / 0.55);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.14),
+    0 12px 40px -12px rgb(10 8 30 / 0.5);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+
+  @supports not (backdrop-filter: blur(1px)) {
+    background-color: rgb(30 26 71 / 0.92);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-piel-navy);
+    backdrop-filter: none;
+  }
+}
+
+/* Barra de desplazamiento integrada a superficies oscuras (barra lateral del
+   panel): fina, del mismo navy que el fondo y apenas más clara al pasar el mouse. */
+@utility scrollbar-navy {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(143 180 227 / 0.22) transparent;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background-color: rgb(143 180 227 / 0.22);
+    border-radius: 9999px;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(143 180 227 / 0.4);
+  }
+}
+
+/* Fondo del panel: manchas de color de marca, fijas, que el vidrio deja ver. */
+@utility bg-panel-mesh {
+  background-color: #eef1f7;
+  background-image:
+    radial-gradient(40rem 32rem at 0% 0%, rgb(143 180 227 / 0.55) 0%, transparent 60%),
+    radial-gradient(36rem 30rem at 100% 10%, rgb(194 71 122 / 0.18) 0%, transparent 60%),
+    radial-gradient(44rem 36rem at 70% 100%, rgb(43 116 182 / 0.22) 0%, transparent 60%),
+    radial-gradient(30rem 26rem at 15% 85%, rgb(236 227 216 / 0.9) 0%, transparent 60%);
+  background-attachment: fixed;
+}
+
 /* Textos justificados (pedido de PIEL: "alineados en bloque").
    Solo el cuerpo de texto dentro de <main>, y solo desde 640px: en pantallas
    angostas el justificado abre "ríos" de espacio entre palabras y se lee peor.
@@ -100,7 +217,8 @@ h1 {
   main .text-center p,
   main p.text-center,
   main .no-justify,
-  main .no-justify p {
+  main .no-justify p,
+  main.no-justify p {
     text-align: inherit;
     hyphens: manual;
   }

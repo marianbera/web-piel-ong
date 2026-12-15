@@ -55,8 +55,33 @@ export interface AdminCoverage {
   logo?: string;
 }
 
+/** Estilo del botón de una diapositiva del hero. */
+export type AdminHeroCtaStyle = "claro" | "donar";
+
+/**
+ * Diapositiva del carrusel del inicio. Plana a propósito (sin objetos anidados):
+ * así el editor y la validación son simples, y la home la arma en `HeroSlide`.
+ */
+export interface AdminHeroSlide {
+  id: string;
+  /** URL de la foto (Azure Blob o `public/`). */
+  image: string;
+  /** Texto alternativo de la foto, para lectores de pantalla. */
+  alt: string;
+  /** Encuadre: valor CSS de object-position, por ejemplo "center 35%". */
+  position: string;
+  /** Lado del texto en escritorio. */
+  align: "left" | "right";
+  title: string;
+  subtitle: string;
+  ctaLabel: string;
+  ctaHref: string;
+  ctaStyle: AdminHeroCtaStyle;
+}
+
 /** Nombre de cada colección editable. Es también el nombre del archivo JSON. */
 export const COLLECTIONS = [
+  "hero",
   "equipo",
   "prensa",
   "historias",

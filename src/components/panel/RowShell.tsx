@@ -1,8 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { cardClass, dangerButton, iconButton } from "@/components/panel/ui";
 
-/** Fila de la lista del editor: título, controles de orden y borrado. */
+/** Fila de la lista del editor: número, título, controles de orden y borrado. */
 export default function RowShell({
   title,
   index,
@@ -10,6 +11,7 @@ export default function RowShell({
   onMove,
   onRemove,
   children,
+  aside,
 }: {
   title: string;
   index: number;
@@ -17,33 +19,46 @@ export default function RowShell({
   onMove: (from: number, to: number) => void;
   onRemove: (index: number) => void;
   children: ReactNode;
+  /** Contenido opcional a la derecha de los campos (por ejemplo, una vista previa). */
+  aside?: ReactNode;
 }) {
-  const button =
-    "rounded-lg border border-piel-navy/15 px-2 py-1 text-xs font-semibold text-piel-navy transition hover:bg-piel-navy hover:text-white disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-piel-navy";
-
   return (
-    <li className="rounded-2xl border border-piel-navy/10 bg-white p-5 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-piel-navy/10 pb-3">
-        <p className="font-semibold text-piel-navy">{title || <em className="text-piel-text/40">Sin título</em>}</p>
+    <li className={cardClass}>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-piel-navy/10 pb-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-piel-navy text-xs font-bold text-white tabular-nums">
+            {index + 1}
+          </span>
+          <p className="truncate font-semibold text-piel-navy">
+            {title || <em className="font-normal text-piel-text/40">Sin título</em>}
+          </p>
+        </div>
         <div className="flex items-center gap-1.5">
-          <button type="button" className={button} onClick={() => onMove(index, index - 1)} disabled={index === 0} aria-label="Subir">
+          <button type="button" className={iconButton} onClick={() => onMove(index, index - 1)} disabled={index === 0} aria-label="Subir">
             ↑
           </button>
-          <button type="button" className={button} onClick={() => onMove(index, index + 1)} disabled={index === total - 1} aria-label="Bajar">
+          <button type="button" className={iconButton} onClick={() => onMove(index, index + 1)} disabled={index === total - 1} aria-label="Bajar">
             ↓
           </button>
           <button
             type="button"
             onClick={() => {
-              if (window.confirm(`¿Eliminar "${title}"? No se puede deshacer.`)) onRemove(index);
+              if (window.confirm(`¿Eliminar "${title || "este elemento"}"? No se puede deshacer.`)) onRemove(index);
             }}
-            className="rounded-lg border border-piel-burgundy/30 px-2.5 py-1 text-xs font-semibold text-piel-burgundy transition hover:bg-piel-burgundy hover:text-white"
+            className={dangerButton}
           >
             Eliminar
           </button>
         </div>
       </div>
-      <div className="mt-4 grid gap-4">{children}</div>
+      {aside ? (
+        <div className="mt-5 grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+          <div className="grid content-start gap-4">{children}</div>
+          <div>{aside}</div>
+        </div>
+      ) : (
+        <div className="mt-5 grid gap-4">{children}</div>
+      )}
     </li>
   );
 }

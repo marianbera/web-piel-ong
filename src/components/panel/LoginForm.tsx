@@ -2,9 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { inputClass, labelClass, primaryButton } from "@/components/panel/ui";
 
-const inputClass =
-  "mt-1.5 w-full rounded-xl border border-piel-navy/20 px-3.5 py-2.5 text-sm text-piel-navy outline-none transition focus:border-piel-navy focus:ring-2 focus:ring-piel-navy/20";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -22,7 +21,7 @@ export default function LoginForm() {
     });
 
     if (response.ok) {
-      router.replace("/panel");
+      router.replace("/panel/donaciones");
       router.refresh();
       return;
     }
@@ -35,12 +34,12 @@ export default function LoginForm() {
   return (
     <form onSubmit={onSubmit} className="mt-6 grid gap-4">
       <label className="block">
-        <span className="text-sm font-medium text-piel-navy">Usuario</span>
+        <span className={labelClass}>Usuario</span>
         <input name="user" autoComplete="username" required className={inputClass} />
       </label>
 
       <label className="block">
-        <span className="text-sm font-medium text-piel-navy">Contraseña</span>
+        <span className={labelClass}>Contraseña</span>
         <input
           name="password"
           type="password"
@@ -59,7 +58,7 @@ export default function LoginForm() {
       <button
         type="submit"
         disabled={sending}
-        className="mt-2 rounded-full bg-piel-navy px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-piel-navy/90 disabled:opacity-50"
+        className={`mt-2 w-full ${primaryButton}`}
       >
         {sending ? "Ingresando…" : "Ingresar"}
       </button>

@@ -87,7 +87,7 @@ export default function SearchDialog({ index, open, onClose }: SearchDialogProps
           <button
             type="button"
             aria-label="Cerrar búsqueda"
-            className="absolute inset-0 bg-piel-navy/50 backdrop-blur-sm"
+            className="absolute inset-0 bg-piel-navy/35 backdrop-blur-md"
             onClick={onClose}
           />
 
@@ -95,7 +95,7 @@ export default function SearchDialog({ index, open, onClose }: SearchDialogProps
             role="dialog"
             aria-modal="true"
             aria-label="Buscar en el sitio"
-            className="relative w-full max-w-2xl overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-piel-navy/10"
+            className="glass-strong relative w-full max-w-2xl overflow-hidden rounded-[1.75rem]"
             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.99 }}
@@ -143,7 +143,7 @@ export default function SearchDialog({ index, open, onClose }: SearchDialogProps
                         key={suggestion}
                         type="button"
                         onClick={() => setQuery(suggestion)}
-                        className="rounded-full border border-piel-navy/15 px-3.5 py-1.5 text-sm text-piel-navy transition hover:bg-piel-navy hover:text-white"
+                        className="rounded-full border border-white/80 bg-white/60 px-3.5 py-1.5 text-sm text-piel-navy shadow-[inset_0_1px_0_rgb(255_255_255)] transition hover:bg-piel-navy hover:text-white"
                       >
                         {suggestion}
                       </button>
@@ -178,7 +178,7 @@ export default function SearchDialog({ index, open, onClose }: SearchDialogProps
                         onMouseEnter={() => setActive(i)}
                         aria-current={i === active ? "true" : undefined}
                         className={`flex w-full flex-col items-start gap-1 rounded-2xl px-4 py-3 text-left transition ${
-                          i === active ? "bg-piel-blue-soft/25" : "hover:bg-piel-offwhite"
+                          i === active ? "bg-white/85 shadow-[inset_0_1px_0_rgb(255_255_255),0_6px_16px_-8px_rgb(30_26_71/0.3)]" : "hover:bg-white/50"
                         }`}
                       >
                         <span className="flex flex-wrap items-center gap-2">

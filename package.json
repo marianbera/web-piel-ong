@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "importar:mp": "tsx scripts/importar-mercadopago.ts"
   },
   "dependencies": {
     "@azure/storage-blob": "^12.34.0",
@@ -28,6 +29,7 @@
     "eslint": "^9",
     "eslint-config-next": "^15.5.19",
     "tailwindcss": "^4",
+    "tsx": "^4.23.16",
     "typescript": "^5"
   }
 }

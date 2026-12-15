@@ -5,13 +5,11 @@ import ImageField from "@/components/panel/ImageField";
 import RowShell from "@/components/panel/RowShell";
 import SaveBar from "@/components/panel/SaveBar";
 import { usePanelSave } from "@/components/panel/usePanelSave";
+import { inputClass, labelClass, secondaryButton } from "@/components/panel/ui";
 import type { CollectionSchema } from "@/lib/admin/schemas";
 import type { CollectionName } from "@/lib/admin/types";
 
 type Row = Record<string, string | undefined> & { id: string };
-
-const inputClass =
-  "mt-1.5 w-full rounded-xl border border-piel-navy/20 px-3.5 py-2.5 text-sm text-piel-navy outline-none transition focus:border-piel-navy focus:ring-2 focus:ring-piel-navy/20";
 
 /**
  * Editor genérico de una colección: alta, baja, edición y reordenamiento de una
@@ -85,7 +83,7 @@ export default function CollectionEditor({
 
               return (
                 <label key={field.key} className="block">
-                  <span className="text-sm font-medium text-piel-navy">
+                  <span className={labelClass}>
                     {field.label}
                     {field.optional && (
                       <span className="ml-1 font-normal text-piel-text/50">(opcional)</span>
@@ -131,7 +129,7 @@ export default function CollectionEditor({
       </ul>
 
       {rows.length === 0 && (
-        <p className="rounded-2xl border border-dashed border-piel-navy/20 bg-piel-offwhite px-6 py-10 text-center text-sm text-piel-text/60">
+        <p className="glass rounded-3xl border-dashed px-6 py-12 text-center text-sm text-piel-text/60">
           Todavía no hay nada cargado. Agregá el primero con el botón de abajo.
         </p>
       )}
@@ -139,7 +137,7 @@ export default function CollectionEditor({
       <button
         type="button"
         onClick={add}
-        className="mt-4 rounded-full border-2 border-piel-navy px-6 py-2.5 text-sm font-semibold text-piel-navy transition hover:bg-piel-navy hover:text-white"
+        className={`mt-5 ${secondaryButton}`}
       >
         + {schema.addLabel}
       </button>

@@ -13,7 +13,7 @@ export const heroSlides: HeroSlide[] = [
       src: "/brand/hero/slide-1-que-es-piel.jpg",
       alt: "Profesional de Asociación PIEL auscultando a un bebé con un estetoscopio en el consultorio",
       // La foto es apaisada y las caras quedan en la franja superior: subimos el encuadre.
-      position: "object-[center_35%]",
+      position: "center 35%",
     },
     align: "left",
     title: "¿Qué es Asociación P.I.E.L.?",

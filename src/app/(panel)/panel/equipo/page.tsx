@@ -1,3 +1,4 @@
+import PanelHeader from "@/components/panel/PanelHeader";
 import TeamEditor from "@/components/panel/TeamEditor";
 import { getTeamGroups } from "@/lib/admin/store";
 
@@ -8,11 +9,12 @@ export default async function PanelEquipoPage() {
 
   return (
     <>
-      <h1 className="text-3xl font-bold text-piel-navy">Equipo médico</h1>
-      <p className="mt-3 max-w-2xl text-piel-text/75">
-        Los profesionales se muestran agrupados por área en la página de Equipo. Podés
-        agregar, editar, reordenar o dar de baja a cualquiera, y subirle la foto.
-      </p>
+      <PanelHeader
+        eyebrow="Edición del sitio web"
+        title="Equipo médico"
+        description="Los profesionales se muestran agrupados por área en la página de Equipo. Podés agregar, editar, reordenar o dar de baja a cualquiera, y subirle la foto."
+        publicHref="/quienes-somos/equipo"
+      />
 
       <div className="mt-8">
         <TeamEditor initial={groups} />

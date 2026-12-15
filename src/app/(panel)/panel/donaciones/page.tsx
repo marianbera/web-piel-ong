@@ -3,60 +3,189 @@ import {
   isDonationsDbConfigured,
   listarDonaciones,
   listarSuscripciones,
+  obtenerEstadisticas,
   obtenerResumen,
+  type Agrupado,
   type Donacion,
+  type EstadisticasDonaciones,
   type EstadoDonacion,
   type EstadoSuscripcion,
   type ResumenDonaciones,
   type Suscripcion,
 } from "@/lib/donaciones/db";
 import { isMercadoPagoConfigured } from "@/lib/donaciones/mercadopago";
-import ExportarCsv from "@/components/panel/ExportarCsv";
+import { demoData, isDemoMode } from "@/lib/donaciones/demo";
+import ExportarExcel from "@/components/panel/ExportarExcel";
+import { TablaAportes, TablaDonaciones } from "@/components/panel/TablasDonaciones";
+import { nombreMedio, pesos } from "@/lib/donaciones/formato";
+import PanelHeader from "@/components/panel/PanelHeader";
+import {
+  ColumnChart,
+  HorizontalBars,
+  SegmentedBar,
+  Sparkline,
+  type Part,
+} from "@/components/panel/charts";
+import { SERIES, STATUS } from "@/lib/donaciones/chartColors";
 
 export const dynamic = "force-dynamic";
 
-const pesos = new Intl.NumberFormat("es-AR", {
-  style: "currency",
-  currency: "ARS",
-  maximumFractionDigits: 0,
-});
-
-const fecha = new Intl.DateTimeFormat("es-AR", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-const ESTADO_ESTILO: Record<EstadoDonacion, string> = {
-  aprobada: "bg-green-100 text-green-800",
-  pendiente: "bg-amber-100 text-amber-800",
-  rechazada: "bg-red-100 text-red-800",
-  devuelta: "bg-slate-200 text-slate-700",
+// Los meses vienen como "AAAA-MM": se formatean en UTC para no correrse de mes.
+const mesCorto = new Intl.DateTimeFormat("es-AR", { month: "short", timeZone: "UTC" });
+const mesLargo = new Intl.DateTimeFormat("es-AR", { month: "long", year: "numeric", timeZone: "UTC" });
+const fechaDeMes = (mes: string) => {
+  const [y, m] = mes.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, 15));
 };
 
-const SUSCRIPCION_ESTILO: Record<EstadoSuscripcion, string> = {
-  activa: "bg-green-100 text-green-800",
-  pendiente: "bg-amber-100 text-amber-800",
-  pausada: "bg-slate-200 text-slate-700",
-  cancelada: "bg-red-100 text-red-800",
-};
+const ESTADOS_DONACION: { clave: EstadoDonacion; nombre: string; color: string; ink?: "dark" }[] = [
+  { clave: "aprobada", nombre: "Aprobadas", color: STATUS.good },
+  { clave: "pendiente", nombre: "Pendientes", color: STATUS.warning, ink: "dark" },
+  { clave: "rechazada", nombre: "Rechazadas", color: STATUS.critical },
+  { clave: "devuelta", nombre: "Devueltas", color: STATUS.neutral, ink: "dark" },
+];
+
+const ESTADOS_SUSCRIPCION: { clave: EstadoSuscripcion; nombre: string; color: string; ink?: "dark" }[] = [
+  { clave: "activa", nombre: "Activos", color: STATUS.good },
+  { clave: "pendiente", nombre: "Pendientes", color: STATUS.warning, ink: "dark" },
+  { clave: "pausada", nombre: "Pausados", color: STATUS.neutral, ink: "dark" },
+  { clave: "cancelada", nombre: "Cancelados", color: STATUS.critical },
+];
+
+function partes(
+  estados: { clave: string; nombre: string; color: string; ink?: "dark" }[],
+  filas: Agrupado[],
+  conMonto: boolean
+): Part[] {
+  return estados.map((estado) => {
+    const fila = filas.find((f) => f.clave === estado.clave);
+    return {
+      name: estado.nombre,
+      color: estado.color,
+      ink: estado.ink ?? "light",
+      value: fila?.cantidad ?? 0,
+      detail: conMonto && fila ? pesos.format(fila.monto) : undefined,
+    };
+  });
+}
 
 function Aviso({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
-    <div className="mt-8 rounded-2xl border border-dashed border-piel-navy/20 bg-white p-6">
+    <div className="glass mt-6 rounded-3xl border-dashed p-6">
       <h2 className="font-semibold text-piel-navy">{titulo}</h2>
       <div className="mt-2 text-sm text-piel-text/75">{children}</div>
     </div>
   );
 }
 
-export default async function PanelDonacionesPage() {
-  if (!isDonationsDbConfigured()) {
+function Card({
+  title,
+  subtitle,
+  children,
+  className = "",
+}: {
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={`glass rounded-[1.75rem] p-5 sm:p-6 ${className}`}>
+      <h2 className="font-semibold text-piel-navy">{title}</h2>
+      {subtitle && <p className="mt-0.5 text-xs text-piel-text/60">{subtitle}</p>}
+      <div className="mt-5">{children}</div>
+    </section>
+  );
+}
+
+function StatTile({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <li className="glass rounded-3xl p-5">
+      <p className="text-xs font-medium text-piel-text/60">{label}</p>
+      <p className="mt-2 text-2xl font-semibold text-piel-navy">{value}</p>
+      {hint && <p className="mt-1 text-xs text-piel-text/50">{hint}</p>}
+    </li>
+  );
+}
+
+function Delta({ actual, anterior }: { actual: number; anterior: number }) {
+  if (anterior === 0) {
+    return <span className="text-sm text-white/60">Sin recaudación el mes anterior para comparar</span>;
+  }
+  const cambio = (actual - anterior) / anterior;
+  const sube = cambio >= 0;
+  return (
+    <span className="inline-flex items-center gap-2 text-sm text-white/75">
+      <span
+        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
+          sube ? "bg-emerald-400/20 text-emerald-100" : "bg-red-400/20 text-red-100"
+        }`}
+      >
+        <span aria-hidden>{sube ? "▲" : "▼"}</span>
+        {sube ? "+" : "−"}
+        {Math.abs(Math.round(cambio * 100))}%
+      </span>
+      vs. el mes anterior ({pesos.format(anterior)})
+    </span>
+  );
+}
+
+const SOLAPAS = [
+  { clave: "resumen", nombre: "Resumen" },
+  { clave: "donaciones", nombre: "Donaciones" },
+  { clave: "aportes", nombre: "Aportes mensuales" },
+] as const;
+type Solapa = (typeof SOLAPAS)[number]["clave"];
+
+/** Solapas del tablero: cada una es un ?tab= distinto, así se pueden compartir y recargar. */
+function Solapas({ activa, cantidades }: { activa: Solapa; cantidades: Partial<Record<Solapa, number>> }) {
+  return (
+    <nav aria-label="Secciones de donaciones" className="glass mt-8 inline-flex flex-wrap gap-1 rounded-full p-1">
+      {SOLAPAS.map((solapa) => {
+        const actual = solapa.clave === activa;
+        const cantidad = cantidades[solapa.clave];
+        return (
+          <Link
+            key={solapa.clave}
+            href={solapa.clave === "resumen" ? "/panel/donaciones" : `/panel/donaciones?tab=${solapa.clave}`}
+            scroll={false}
+            aria-current={actual ? "page" : undefined}
+            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${
+              actual
+                ? "bg-piel-navy text-white shadow-[0_6px_16px_-8px_rgb(30_26_71/0.6)]"
+                : "text-piel-navy/70 hover:bg-white/70 hover:text-piel-navy"
+            }`}
+          >
+            {solapa.nombre}
+            {cantidad !== undefined && (
+              <span
+                className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${
+                  actual ? "bg-white/20 text-white" : "bg-piel-navy/8 text-piel-navy/60"
+                }`}
+              >
+                {cantidad}
+              </span>
+            )}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export default async function PanelDonacionesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const { tab } = await searchParams;
+  const solapa: Solapa = SOLAPAS.some((s) => s.clave === tab) ? (tab as Solapa) : "resumen";
+
+  const demo = isDemoMode();
+  if (!demo && !isDonationsDbConfigured()) {
     return (
       <>
-        <h1 className="text-3xl font-bold text-piel-navy">Donaciones</h1>
+        <PanelHeader eyebrow="Tablero" title="Donaciones" />
         <Aviso titulo="Falta conectar la base de datos">
           Falta cargar <code>DATABASE_URL</code> en las variables del App Service de Azure
           (Configuración → Variables de entorno) y reiniciar la app. El detalle está en{" "}
@@ -76,13 +205,22 @@ export default async function PanelDonacionesPage() {
     suscripcionesActivas: 0,
     aporteMensualActivo: 0,
   };
+  let stats: EstadisticasDonaciones = {
+    meses: [],
+    porEstado: [],
+    porMedio: [],
+    suscripcionesPorEstado: [],
+  };
   let error: string | null = null;
 
-  try {
-    [donaciones, suscripciones, resumen] = await Promise.all([
+  if (demo) {
+    ({ donaciones, suscripciones, resumen, estadisticas: stats } = demoData());
+  } else try {
+    [donaciones, suscripciones, resumen, stats] = await Promise.all([
       listarDonaciones(),
       listarSuscripciones(),
       obtenerResumen(),
+      obtenerEstadisticas(),
     ]);
   } catch (caught) {
     console.error("[panel] error leyendo donaciones", caught);
@@ -90,33 +228,44 @@ export default async function PanelDonacionesPage() {
       "No se pudo leer la base de datos. Revisá DATABASE_URL en el App Service y que el firewall de la base permita la conexión desde Azure.";
   }
 
-  const tarjetas = [
-    { label: "Recaudado este mes", value: pesos.format(resumen.totalAprobadoMes) },
-    { label: "Donaciones este mes", value: String(resumen.cantidadAprobadaMes) },
-    { label: "Total histórico", value: pesos.format(resumen.totalAprobadoHistorico) },
-    { label: "Pendientes de pago", value: String(resumen.cantidadPendiente) },
-    { label: "Aportes mensuales activos", value: String(resumen.suscripcionesActivas) },
-    { label: "Suman por mes", value: pesos.format(resumen.aporteMensualActivo) },
-  ];
+  const totalesMes = stats.meses.map((m) => m.unica + m.mensual);
+  const mesAnterior = totalesMes.length >= 2 ? totalesMes[totalesMes.length - 2] : 0;
+  const ticketPromedio =
+    resumen.cantidadAprobadaMes > 0 ? resumen.totalAprobadoMes / resumen.cantidadAprobadaMes : 0;
+  const anual = totalesMes.reduce((a, b) => a + b, 0);
+
+  const columnas = stats.meses.map((m) => ({
+    label: mesCorto.format(fechaDeMes(m.mes)).replace(".", ""),
+    fullLabel: mesLargo.format(fechaDeMes(m.mes)),
+    values: [m.unica, m.mensual],
+    note: `${m.cantidad} ${m.cantidad === 1 ? "donación aprobada" : "donaciones aprobadas"}`,
+  }));
+  const altas = stats.meses.map((m) => ({
+    label: mesCorto.format(fechaDeMes(m.mes)).replace(".", ""),
+    fullLabel: mesLargo.format(fechaDeMes(m.mes)),
+    values: [m.altasSuscripcion],
+  }));
 
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-piel-navy">Donaciones</h1>
-          <p className="mt-2 max-w-2xl text-piel-text/75">
-            Cada donación iniciada desde el sitio queda registrada acá, con el estado que
-            informa Mercado Pago.
+      <PanelHeader eyebrow="Tablero" title="Donaciones" />
+
+      {demo && (
+        <div className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-300/70 bg-amber-50/80 px-5 py-4 text-sm text-amber-900 backdrop-blur">
+          <span aria-hidden className="text-lg leading-none">⚠</span>
+          <p>
+            <strong>Datos de ejemplo.</strong> Estás en desarrollo y sin <code>DATABASE_URL</code>:
+            el tablero muestra datos inventados para ver el diseño. En producción se ven las
+            donaciones reales.
           </p>
         </div>
-        {donaciones.length > 0 && <ExportarCsv donaciones={donaciones} />}
-      </div>
+      )}
 
-      {!isMercadoPagoConfigured() && (
+      {!demo && !isMercadoPagoConfigured() && (
         <Aviso titulo="Mercado Pago todavía no está habilitado">
           Falta cargar <code>MP_ACCESS_TOKEN</code> y <code>MP_WEBHOOK_SECRET</code> en las
-          variables de entorno del proyecto. Mientras tanto, la página de Donar muestra solo
-          la transferencia bancaria.
+          variables de entorno del proyecto. Mientras tanto, la página de Donar muestra solo la
+          transferencia bancaria.
         </Aviso>
       )}
 
@@ -124,154 +273,141 @@ export default async function PanelDonacionesPage() {
         <Aviso titulo="Error de conexión">{error}</Aviso>
       ) : (
         <>
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {tarjetas.map((tarjeta) => (
-              <li key={tarjeta.label} className="rounded-2xl border border-piel-navy/10 bg-white p-5">
-                <p className="text-xs font-semibold uppercase tracking-wide text-piel-burgundy">
-                  {tarjeta.label}
-                </p>
-                <p className="mt-2 text-2xl font-bold tabular-nums text-piel-navy">
-                  {tarjeta.value}
-                </p>
-              </li>
-            ))}
-          </ul>
+          <Solapas
+            activa={solapa}
+            cantidades={{ donaciones: donaciones.length, aportes: suscripciones.length }}
+          />
 
-          {donaciones.length === 0 ? (
-            <Aviso titulo="Todavía no hay donaciones registradas">
-              En cuanto alguien done desde{" "}
-              <Link href="/se-parte/donar" className="font-semibold text-piel-navy underline">
-                la página de Donar
-              </Link>
-              , va a aparecer acá.
-            </Aviso>
-          ) : (
-            <div className="mt-8 overflow-x-auto rounded-2xl border border-piel-navy/10 bg-white">
-              <table className="w-full min-w-[52rem] text-left text-sm">
-                <thead className="border-b border-piel-navy/10 text-xs uppercase tracking-wide text-piel-text/60">
-                  <tr>
-                    <th className="px-4 py-3 font-semibold">Fecha</th>
-                    <th className="px-4 py-3 font-semibold">Donante</th>
-                    <th className="px-4 py-3 text-right font-semibold">Monto</th>
-                    <th className="px-4 py-3 font-semibold">Modalidad</th>
-                    <th className="px-4 py-3 font-semibold">Estado</th>
-                    <th className="px-4 py-3 font-semibold">Medio</th>
-                    <th className="px-4 py-3 font-semibold">ID de pago</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {donaciones.map((donacion) => (
-                    <tr key={donacion.id} className="border-b border-piel-navy/5 last:border-0">
-                      <td className="whitespace-nowrap px-4 py-3 tabular-nums text-piel-text/70">
-                        {fecha.format(new Date(donacion.creado_en))}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="block font-medium text-piel-navy">{donacion.nombre}</span>
-                        <span className="block text-xs text-piel-text/60">{donacion.email}</span>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-piel-navy">
-                        {pesos.format(Number(donacion.monto))}
-                      </td>
-                      <td className="px-4 py-3 text-piel-text/70">
-                        {donacion.frecuencia === "mensual" ? "Cobro mensual" : "Única"}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
-                            ESTADO_ESTILO[donacion.estado]
-                          }`}
-                        >
-                          {donacion.estado}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-piel-text/70">{donacion.metodo_pago ?? "—"}</td>
-                      <td className="px-4 py-3 font-mono text-xs text-piel-text/60">
-                        {donacion.mp_payment_id ?? "—"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          {solapa === "resumen" && (
+            <>
+              {/* Cifra principal + indicadores */}
+              <div className="mt-6 grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+                <section className="glass-dark relative overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-piel-navy/90 via-piel-navy/80 to-[#2b74b6]/70 p-6 text-white sm:p-8">
+                  <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-[#c2477a]/30 blur-3xl" />
+                  <div aria-hidden className="pointer-events-none absolute -bottom-28 left-10 h-64 w-64 rounded-full bg-piel-blue-soft/25 blur-3xl" />
+                  <div className="relative">
+                    <p className="text-sm font-medium text-white/70">Recaudado este mes</p>
+                    <p className="mt-2 text-5xl font-semibold tracking-tight sm:text-6xl">
+                      {pesos.format(resumen.totalAprobadoMes)}
+                    </p>
+                    <div className="mt-4">
+                      <Delta actual={resumen.totalAprobadoMes} anterior={mesAnterior} />
+                    </div>
+                    <div className="mt-8 flex items-end justify-between gap-6">
+                      <div>
+                        <p className="text-xs text-white/55">Últimos 12 meses</p>
+                        <p className="text-lg font-semibold">{pesos.format(anual)}</p>
+                      </div>
+                      <Sparkline values={totalesMes} className="h-14 w-full max-w-xs" />
+                    </div>
+                  </div>
+                </section>
+
+                <ul className="grid grid-cols-2 gap-4">
+                  <StatTile label="Donaciones este mes" value={String(resumen.cantidadAprobadaMes)} hint="Aprobadas" />
+                  <StatTile label="Donación promedio" value={pesos.format(ticketPromedio)} hint="Este mes" />
+                  <StatTile
+                    label="Aportes mensuales activos"
+                    value={String(resumen.suscripcionesActivas)}
+                    hint={`Suman ${pesos.format(resumen.aporteMensualActivo)} por mes`}
+                  />
+                  <StatTile
+                    label="Total histórico"
+                    value={pesos.format(resumen.totalAprobadoHistorico)}
+                    hint={`${resumen.cantidadPendiente} ${resumen.cantidadPendiente === 1 ? "pago pendiente" : "pagos pendientes"}`}
+                  />
+                </ul>
+              </div>
+
+              {/* Recaudación en el tiempo + medios de pago */}
+              <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                <Card title="Recaudación de los últimos 12 meses" subtitle="Solo pagos aprobados, en pesos">
+                  <ColumnChart
+                    data={columnas}
+                    series={[
+                      { name: "Donación única", color: SERIES.unica },
+                      { name: "Aporte mensual", color: SERIES.mensual },
+                    ]}
+                  />
+                </Card>
+                <Card title="Cómo pagan" subtitle="Monto aprobado por medio de pago">
+                  <HorizontalBars
+                    rows={stats.porMedio.slice(0, 7).map((m) => ({
+                      label: nombreMedio(m.clave),
+                      note: `${m.cantidad} ${m.cantidad === 1 ? "pago" : "pagos"}`,
+                      value: m.monto,
+                    }))}
+                  />
+                </Card>
+              </div>
+
+              {/* Estados */}
+              <div className="mt-4 grid gap-4 lg:grid-cols-3">
+                <Card title="Estado de las donaciones" subtitle="Todas las registradas">
+                  <SegmentedBar
+                    parts={partes(ESTADOS_DONACION, stats.porEstado, true)}
+                    unit={["donación", "donaciones"]}
+                  />
+                </Card>
+                <Card title="Aportes mensuales" subtitle="Personas suscriptas, por estado">
+                  <SegmentedBar
+                    parts={partes(ESTADOS_SUSCRIPCION, stats.suscripcionesPorEstado, false)}
+                    unit={["aporte", "aportes"]}
+                  />
+                </Card>
+                <Card title="Nuevos aportes mensuales" subtitle="Altas por mes">
+                  <ColumnChart
+                    data={altas}
+                    series={[{ name: "Altas", color: SERIES.mensual }]}
+                    unit={["alta", "altas"]}
+                    height="h-36"
+                    labelEvery={3}
+                    totalLabel="Altas"
+                  />
+                </Card>
+              </div>
+            </>
           )}
 
-          <p className="mt-4 text-xs text-piel-text/60">
-            Se muestran las últimas 200 donaciones. El estado lo confirma Mercado Pago: una
-            donación puede quedar <strong>pendiente</strong> si se eligió efectivo o
-            transferencia, y pasa a <strong>aprobada</strong> cuando se acredita. Cada cobro de
-            un aporte mensual aparece como una fila más.
-          </p>
+          {solapa === "donaciones" && (
+            <>
+              <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <h2 className="text-2xl font-bold text-piel-navy">Últimas donaciones</h2>
+                  <p className="mt-1 text-sm text-piel-text/70">
+                    Cada pago registrado: quién donó, cuánto y con qué medio.
+                  </p>
+                </div>
+                <ExportarExcel donaciones={donaciones} suscripciones={suscripciones} />
+              </div>
 
-          <h2 className="mt-12 text-2xl font-bold text-piel-navy">Aportes mensuales</h2>
-          <p className="mt-2 max-w-2xl text-sm text-piel-text/75">
-            Quién tiene un aporte mensual y en qué estado está. La baja la hace la persona
-            desde su cuenta de Mercado Pago (o PIEL, desde el panel de Mercado Pago), y acá se
-            actualiza sola.
-          </p>
+              <TablaDonaciones donaciones={donaciones} />
 
-          {suscripciones.length === 0 ? (
-            <Aviso titulo="Todavía no hay aportes mensuales">
-              Cuando alguien done desde la página de Donar, su aporte mensual va a aparecer acá.
-            </Aviso>
-          ) : (
-            <div className="mt-6 overflow-x-auto rounded-2xl border border-piel-navy/10 bg-white">
-              <table className="w-full min-w-[54rem] text-left text-sm">
-                <thead className="border-b border-piel-navy/10 text-xs uppercase tracking-wide text-piel-text/60">
-                  <tr>
-                    <th className="px-4 py-3 font-semibold">Alta</th>
-                    <th className="px-4 py-3 font-semibold">Donante</th>
-                    <th className="px-4 py-3 text-right font-semibold">Monto por mes</th>
-                    <th className="px-4 py-3 font-semibold">Duración</th>
-                    <th className="px-4 py-3 font-semibold">Estado</th>
-                    <th className="px-4 py-3 font-semibold">ID de suscripción</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {suscripciones.map((suscripcion) => (
-                    <tr key={suscripcion.id} className="border-b border-piel-navy/5 last:border-0">
-                      <td className="whitespace-nowrap px-4 py-3 tabular-nums text-piel-text/70">
-                        {fecha.format(new Date(suscripcion.creado_en))}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="block font-medium text-piel-navy">{suscripcion.nombre}</span>
-                        <span className="block text-xs text-piel-text/60">{suscripcion.email}</span>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-piel-navy">
-                        {pesos.format(Number(suscripcion.monto))}
-                      </td>
-                      {/* "Sin fecha de fin" también cubre las suscripciones hechas fuera
-                          del sitio (por ejemplo, desde un plan de MP): no traen duración. */}
-                      <td className="whitespace-nowrap px-4 py-3 text-piel-text/70">
-                        {suscripcion.meses ? (
-                          <>
-                            <span className="block">{suscripcion.meses} meses</span>
-                            {suscripcion.fin && (
-                              <span className="block text-xs tabular-nums text-piel-text/60">
-                                hasta el {fecha.format(new Date(suscripcion.fin))}
-                              </span>
-                            )}
-                          </>
-                        ) : (
-                          "Sin fecha de fin"
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
-                            SUSCRIPCION_ESTILO[suscripcion.estado]
-                          }`}
-                        >
-                          {suscripcion.estado}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs text-piel-text/60">
-                        {suscripcion.mp_preapproval_id ?? "—"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+              <p className="mt-4 text-xs text-piel-text/60">
+                Se muestran las últimas 200 donaciones. El estado lo confirma Mercado Pago: una
+                donación puede quedar <strong>pendiente</strong> si se eligió efectivo o
+                transferencia, y pasa a <strong>aprobada</strong> cuando se acredita. Cada cobro de un
+                aporte mensual aparece como una fila más.
+              </p>
+            </>
+          )}
+
+          {solapa === "aportes" && (
+            <>
+              <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <h2 className="text-2xl font-bold text-piel-navy">Aportes mensuales</h2>
+                  <p className="mt-1 max-w-2xl text-sm text-piel-text/70">
+                    Quién tiene un aporte mensual y en qué estado está. La baja la hace la persona desde
+                    su cuenta de Mercado Pago (o PIEL, desde el panel de Mercado Pago), y acá se
+                    actualiza sola.
+                  </p>
+                </div>
+                <ExportarExcel donaciones={donaciones} suscripciones={suscripciones} />
+              </div>
+
+              <TablaAportes suscripciones={suscripciones} />
+            </>
           )}
         </>
       )}

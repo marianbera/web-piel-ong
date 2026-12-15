@@ -384,6 +384,107 @@ export async function esReferenciaDeSuscripcion(referencia: string) {
   return filas.length > 0;
 }
 
+/* ── Importación del historial de Mercado Pago ────────────────────────────── */
+
+/**
+ * Carga un pago viejo de Mercado Pago (de antes de este sitio), con su fecha
+ * original. Idempotente: el id de pago es único, así que correr la importación
+ * dos veces actualiza el estado en vez de duplicar la plata.
+ *
+ * La referencia es siempre `mp-<id>`: en MP varios pagos pueden compartir
+ * `external_reference` (reintentos de un mismo checkout, cobros de una misma
+ * suscripción), y en nuestra tabla la referencia es única.
+ */
+export async function importarPagoHistorico(pago: {
+  paymentId: string;
+  creadoEn: string;
+  nombre: string;
+  email: string;
+  monto: number;
+  moneda: string;
+  frecuencia: FrecuenciaDonacion;
+  estado: EstadoDonacion;
+  mpStatus: string;
+  metodoPago: string | null;
+  preapprovalId: string | null;
+}) {
+  await ensureSchema();
+  const sql = client();
+  await sql`
+    INSERT INTO donaciones (
+      creado_en, actualizado_en, nombre, email, monto, moneda, frecuencia, tipo, estado,
+      referencia, mp_payment_id, mp_status, metodo_pago, origen, mp_preapproval_id
+    )
+    VALUES (
+      ${pago.creadoEn}, now(), ${pago.nombre}, ${pago.email}, ${pago.monto}, ${pago.moneda},
+      ${pago.frecuencia}, 'individual', ${pago.estado}, ${`mp-${pago.paymentId}`},
+      ${pago.paymentId}, ${pago.mpStatus}, ${pago.metodoPago}, 'importado-mp', ${pago.preapprovalId}
+    )
+    ON CONFLICT (mp_payment_id) DO UPDATE SET
+      estado            = EXCLUDED.estado,
+      mp_status         = EXCLUDED.mp_status,
+      metodo_pago       = COALESCE(donaciones.metodo_pago, EXCLUDED.metodo_pago),
+      mp_preapproval_id = COALESCE(donaciones.mp_preapproval_id, EXCLUDED.mp_preapproval_id),
+      -- Un nombre real le gana a "Sin nombre", nunca al revés.
+      nombre            = CASE WHEN donaciones.nombre = 'Sin nombre' THEN EXCLUDED.nombre ELSE donaciones.nombre END,
+      actualizado_en    = now()
+  `;
+}
+
+/**
+ * Carga una suscripción vieja de Mercado Pago, con su fecha de alta. Idempotente.
+ *
+ * Se identifica solo por el id de MP: las suscripciones de un mismo plan de MP
+ * (Padrinazgo) comparten `external_reference`, así que buscar por ella fusionaría
+ * suscripciones distintas en una sola.
+ */
+export async function importarSuscripcionHistorica(datos: {
+  preapprovalId: string;
+  creadoEn: string;
+  nombre: string;
+  email: string;
+  monto: number;
+  moneda: string;
+  estado: EstadoSuscripcion;
+  mpStatus: string;
+  meses: number | null;
+  fin: string | null;
+}) {
+  await ensureSchema();
+  const sql = client();
+
+  const actualizadas = await sql`
+    UPDATE suscripciones SET
+      estado            = ${datos.estado},
+      mp_preapproval_id = ${datos.preapprovalId},
+      mp_status         = ${datos.mpStatus},
+      monto             = ${datos.monto},
+      nombre            = CASE WHEN nombre = 'Sin nombre' THEN ${datos.nombre} ELSE nombre END,
+      actualizado_en    = now()
+    WHERE mp_preapproval_id = ${datos.preapprovalId}
+    RETURNING id
+  `;
+  if (actualizadas.length > 0) return;
+
+  await sql`
+    INSERT INTO suscripciones (
+      creado_en, actualizado_en, nombre, email, monto, moneda, estado, referencia,
+      mp_preapproval_id, mp_status, origen, meses, fin
+    )
+    VALUES (
+      ${datos.creadoEn}, now(), ${datos.nombre}, ${datos.email}, ${datos.monto}, ${datos.moneda},
+      ${datos.estado}, ${`mp-${datos.preapprovalId}`}, ${datos.preapprovalId},
+      ${datos.mpStatus}, 'importado-mp', ${datos.meses}, ${datos.fin}
+    )
+  `;
+}
+
+/** Cierra el pool: lo usan los scripts de línea de comandos al terminar. */
+export async function cerrarConexion() {
+  await globalPool.__pielDonacionesPool?.end();
+  globalPool.__pielDonacionesPool = undefined;
+}
+
 /* ── Lectura para el panel ────────────────────────────────────────────────── */
 
 export interface ResumenDonaciones {
@@ -427,6 +528,105 @@ export async function obtenerResumen(): Promise<ResumenDonaciones> {
     cantidadPendiente: Number(fila.pendientes),
     suscripcionesActivas: Number(mensual.activas),
     aporteMensualActivo: Number(mensual.monto_activo),
+  };
+}
+
+/** Un mes del gráfico de recaudación. `mes` es "AAAA-MM". */
+export interface MesRecaudacion {
+  mes: string;
+  /** Aprobado en donaciones únicas. */
+  unica: number;
+  /** Aprobado en cobros de aportes mensuales. */
+  mensual: number;
+  cantidad: number;
+  /** Aportes mensuales dados de alta ese mes (cualquier estado actual). */
+  altasSuscripcion: number;
+}
+
+export interface Agrupado {
+  clave: string;
+  cantidad: number;
+  monto: number;
+}
+
+export interface EstadisticasDonaciones {
+  /** Últimos 12 meses, del más viejo al actual, incluidos los meses sin datos. */
+  meses: MesRecaudacion[];
+  /** Todas las donaciones, por estado. */
+  porEstado: Agrupado[];
+  /** Donaciones aprobadas, por medio de pago. */
+  porMedio: Agrupado[];
+  /** Aportes mensuales, por estado. */
+  suscripcionesPorEstado: Agrupado[];
+}
+
+/** Series y distribuciones para los gráficos del tablero de donaciones. */
+export async function obtenerEstadisticas(): Promise<EstadisticasDonaciones> {
+  await ensureSchema();
+  const sql = client();
+
+  // generate_series arma los 12 meses aunque alguno no tenga donaciones, así el
+  // gráfico no saltea meses. Se usa el mismo reloj de la base que el resumen.
+  const [meses, altas, porEstado, porMedio, suscripcionesPorEstado] = await Promise.all([
+    sql`
+      SELECT
+        to_char(m.mes, 'YYYY-MM') AS mes,
+        COALESCE(SUM(d.monto) FILTER (WHERE d.frecuencia = 'unica'), 0) AS unica,
+        COALESCE(SUM(d.monto) FILTER (WHERE d.frecuencia = 'mensual'), 0) AS mensual,
+        COUNT(d.id) AS cantidad
+      FROM generate_series(
+        date_trunc('month', now()) - interval '11 months',
+        date_trunc('month', now()),
+        interval '1 month'
+      ) AS m(mes)
+      LEFT JOIN donaciones d
+        ON d.estado = 'aprobada'
+        AND d.creado_en >= m.mes
+        AND d.creado_en < m.mes + interval '1 month'
+      GROUP BY m.mes
+      ORDER BY m.mes
+    `,
+    sql`
+      SELECT to_char(date_trunc('month', creado_en), 'YYYY-MM') AS mes, COUNT(*) AS altas
+      FROM suscripciones
+      WHERE creado_en >= date_trunc('month', now()) - interval '11 months'
+      GROUP BY 1
+    `,
+    sql`
+      SELECT estado AS clave, COUNT(*) AS cantidad, COALESCE(SUM(monto), 0) AS monto
+      FROM donaciones GROUP BY estado
+    `,
+    sql`
+      SELECT COALESCE(NULLIF(metodo_pago, ''), 'sin_dato') AS clave,
+        COUNT(*) AS cantidad, COALESCE(SUM(monto), 0) AS monto
+      FROM donaciones WHERE estado = 'aprobada'
+      GROUP BY 1 ORDER BY 3 DESC
+    `,
+    sql`
+      SELECT estado AS clave, COUNT(*) AS cantidad, COALESCE(SUM(monto), 0) AS monto
+      FROM suscripciones GROUP BY estado
+    `,
+  ]);
+
+  const altasPorMes = new Map(altas.map((fila) => [String(fila.mes), Number(fila.altas)]));
+  const agrupado = (filas: Fila[]): Agrupado[] =>
+    filas.map((fila) => ({
+      clave: String(fila.clave),
+      cantidad: Number(fila.cantidad),
+      monto: Number(fila.monto),
+    }));
+
+  return {
+    meses: meses.map((fila) => ({
+      mes: String(fila.mes),
+      unica: Number(fila.unica),
+      mensual: Number(fila.mensual),
+      cantidad: Number(fila.cantidad),
+      altasSuscripcion: altasPorMes.get(String(fila.mes)) ?? 0,
+    })),
+    porEstado: agrupado(porEstado),
+    porMedio: agrupado(porMedio),
+    suscripcionesPorEstado: agrupado(suscripcionesPorEstado),
   };
 }
 

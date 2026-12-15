@@ -2,8 +2,11 @@ import { isAzureBlobConfigured, panelContainer } from "@/lib/admin/azureBlob";
 import { equipoContent, premiosContent, prensaContent } from "@/lib/content/quienes-somos";
 import { obrasSocialesContent } from "@/lib/content/como-acceder";
 import { colaboradores, empresas } from "@/lib/content/colaboradores";
+import { heroSlides } from "@/lib/content/home";
+import type { HeroSlide } from "@/types/home";
 import type {
   AdminAward,
+  AdminHeroSlide,
   AdminCoverage,
   AdminLogo,
   AdminPressItem,
@@ -77,6 +80,19 @@ function idFrom(text: string, index: number) {
   return `${slug || "item"}-${index}`;
 }
 
+const seedHero: AdminHeroSlide[] = heroSlides.map((slide, i) => ({
+  id: idFrom(slide.title, i),
+  image: slide.image?.src ?? "",
+  alt: slide.image?.alt ?? "",
+  position: slide.image?.position ?? "center",
+  align: slide.align ?? "right",
+  title: slide.title,
+  subtitle: slide.subtitle,
+  ctaLabel: slide.cta.label,
+  ctaHref: slide.cta.href,
+  ctaStyle: slide.cta.icon === "heart" ? "donar" : "claro",
+}));
+
 const seedEquipo: AdminTeamGroup[] = equipoContent.groups.map((group, g) => ({
   id: idFrom(group.title, g),
   title: group.title,
@@ -125,6 +141,28 @@ const seedCoberturas: AdminCoverage[] = (obrasSocialesContent.coverages ?? []).m
 
 /* ── Lectores usados por las páginas públicas ─────────────────────────────── */
 
+export const getHeroSlidesAdmin = () => read<AdminHeroSlide[]>("hero", seedHero);
+
+/** Diapositivas del hero en el formato que usa la home. */
+export async function getHeroSlides(): Promise<HeroSlide[]> {
+  const slides = await getHeroSlidesAdmin();
+  // Red de seguridad: si lo guardado quedó vacío, la home no se queda sin hero.
+  const usable = slides.filter((slide) => slide.title.trim());
+  return (usable.length > 0 ? usable : seedHero).map((slide) => ({
+    image: slide.image
+      ? { src: slide.image, alt: slide.alt, position: slide.position || undefined }
+      : undefined,
+    align: slide.align,
+    title: slide.title,
+    subtitle: slide.subtitle,
+    cta: {
+      label: slide.ctaLabel,
+      href: slide.ctaHref,
+      icon: slide.ctaStyle === "donar" ? "heart" : undefined,
+    },
+  }));
+}
+
 export const getTeamGroups = () => read<AdminTeamGroup[]>("equipo", seedEquipo);
 export const getPressItems = () => read<AdminPressItem[]>("prensa", seedPrensa);
 export const getStories = () => read<AdminStory[]>("historias", []);
@@ -135,6 +173,8 @@ export const getCoverages = () => read<AdminCoverage[]>("obras-sociales", seedCo
 /** Lector genérico por nombre, para el panel. */
 export async function getCollection(name: CollectionName) {
   switch (name) {
+    case "hero":
+      return getHeroSlidesAdmin();
     case "equipo":
       return getTeamGroups();
     case "prensa":

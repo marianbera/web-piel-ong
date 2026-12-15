@@ -17,6 +17,8 @@ export interface CollectionSchema {
   addLabel: string;
   /** Campo que se usa como título de cada fila en la lista. */
   titleKey: string;
+  /** Página pública donde se ve esta sección (para el botón "Ver en el sitio"). */
+  publicHref: string;
   fields: FieldSchema[];
 }
 
@@ -25,12 +27,13 @@ export interface CollectionSchema {
  * solo lo que cambia con el tiempo. Los textos institucionales (qué es PIEL, el
  * enfoque, las páginas de contenido) siguen viviendo en el código.
  */
-export const SCHEMAS: Record<Exclude<CollectionName, "equipo">, CollectionSchema> = {
+export const SCHEMAS: Record<Exclude<CollectionName, "equipo" | "hero">, CollectionSchema> = {
   prensa: {
     title: "Prensa",
     description: "Notas y videos sobre PIEL publicados en medios.",
     addLabel: "Agregar nota o video",
     titleKey: "title",
+    publicHref: "/quienes-somos/prensa",
     fields: [
       { key: "title", label: "Título", type: "text", placeholder: "Título de la nota" },
       { key: "outlet", label: "Medio", type: "text", placeholder: "Clarín, TN, La Nación…" },
@@ -53,6 +56,7 @@ export const SCHEMAS: Record<Exclude<CollectionName, "equipo">, CollectionSchema
     description: "Testimonios de familias que pasaron por PIEL.",
     addLabel: "Agregar historia",
     titleKey: "name",
+    publicHref: "/historias",
     fields: [
       { key: "name", label: "Nombre", type: "text", placeholder: "Familia Gómez · Martina" },
       { key: "text", label: "Historia", type: "textarea", placeholder: "El relato de la familia…" },
@@ -71,6 +75,7 @@ export const SCHEMAS: Record<Exclude<CollectionName, "equipo">, CollectionSchema
     description: "Organizaciones que colaboran y empresas que acompañan a PIEL.",
     addLabel: "Agregar logo",
     titleKey: "name",
+    publicHref: "/quienes-somos/nosotros",
     fields: [
       { key: "name", label: "Nombre", type: "text", placeholder: "Nombre de la organización" },
       {
@@ -98,6 +103,7 @@ export const SCHEMAS: Record<Exclude<CollectionName, "equipo">, CollectionSchema
     description: "Se listan del más nuevo al más antiguo según el orden de esta lista.",
     addLabel: "Agregar premio",
     titleKey: "year",
+    publicHref: "/quienes-somos/premios",
     fields: [
       { key: "year", label: "Año", type: "text", placeholder: "2024 · 2002 – actualidad" },
       {
@@ -114,6 +120,7 @@ export const SCHEMAS: Record<Exclude<CollectionName, "equipo">, CollectionSchema
     description: "Las coberturas con las que PIEL trabaja actualmente.",
     addLabel: "Agregar cobertura",
     titleKey: "name",
+    publicHref: "/como-acceder/obras-sociales",
     fields: [
       { key: "name", label: "Nombre", type: "text", placeholder: "OSDE, OMINT…" },
       {
