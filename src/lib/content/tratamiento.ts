@@ -183,7 +183,7 @@ export const investigacionContent: InvestigacionContent = {
         // TODO: confirmar con PIEL el año de publicación y quitar `status` cuando salga.
         status: "En preparación",
         cover: {
-          src: "/investigacion/libro-espanol.png",
+          src: "/investigacion/libro-espanol.jpg",
           alt: "Maqueta preliminar de la tapa del libro Manual de Fisuras Labiopalatinas, editado por Ricardo D. Bennun (Editorial Brujas)",
           width: 1800,
           height: 2760,

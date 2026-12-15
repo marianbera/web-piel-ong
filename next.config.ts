@@ -9,6 +9,13 @@ const nextConfig: NextConfig = {
   output: "standalone",
 
   images: {
+    /**
+     * Cuánto guarda el servidor cada foto ya optimizada. Por defecto, para las de
+     * `public/`, son 60 segundos: el App Service (B1, un solo núcleo) las vuelve a
+     * comprimir a cada rato. Una foto reemplazada en `public/` llega con un
+     * despliegue, que arranca con la caché vacía; las del panel tienen nombre nuevo.
+     */
+    minimumCacheTTL: 60 * 60 * 24 * 30,
     remotePatterns: [
       {
         protocol: "https",

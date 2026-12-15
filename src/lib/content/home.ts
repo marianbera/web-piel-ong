@@ -88,11 +88,11 @@ export const humanBlock: HumanBlockContent = {
       position: "object-top",
     },
     {
-      src: "/brand/historias/historias-2.png",
+      src: "/brand/historias/historias-2.jpg",
       alt: "Retrato de una niña sonriendo, paciente de Asociación PIEL",
     },
     {
-      src: "/brand/historias/historias-3.png",
+      src: "/brand/historias/historias-3.jpg",
       alt: "Niño pequeño sentado en una sillita en la sala de juegos de Asociación PIEL",
     },
   ],

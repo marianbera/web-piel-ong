@@ -1,11 +1,11 @@
 import PanelHeader from "@/components/panel/PanelHeader";
 import TeamEditor from "@/components/panel/TeamEditor";
-import { getTeamGroups } from "@/lib/admin/store";
+import { getTeamGroupsAdmin } from "@/lib/admin/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function PanelEquipoPage() {
-  const groups = await getTeamGroups();
+  const groups = await getTeamGroupsAdmin();
 
   return (
     <>

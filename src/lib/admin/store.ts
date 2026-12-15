@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { isAzureBlobConfigured, panelContainer } from "@/lib/admin/azureBlob";
 import { equipoContent, premiosContent, prensaContent } from "@/lib/content/quienes-somos";
 import { obrasSocialesContent } from "@/lib/content/como-acceder";
@@ -44,21 +45,39 @@ export function isStoreConfigured() {
   return isAzureBlobConfigured();
 }
 
+/** Etiqueta de caché de cada colección: el guardado del panel la invalida. */
+export const cacheTag = (name: BlobName) => `panel:${name}`;
+
+/**
+ * Lee el JSON con el SDK, contra la API: siempre lo último guardado, sin cachés de
+ * por medio. Lo usa el panel; las páginas públicas pasan por `readCached`.
+ */
 async function read<T>(name: BlobName, seed: T): Promise<T> {
   if (!isStoreConfigured()) return seed;
 
   try {
-    // Se lee con el SDK, contra la API: siempre devuelve lo último guardado, sin
-    // cachés de por medio.
-    const blob = panelContainer().getBlockBlobClient(blobPath(name));
-    if (!(await blob.exists())) return seed;
-    const buffer = await blob.downloadToBuffer();
+    const buffer = await panelContainer().getBlockBlobClient(blobPath(name)).downloadToBuffer();
     return JSON.parse(buffer.toString("utf8")) as T;
   } catch (error) {
+    // Nadie guardó nunca esa sección: se usa la semilla del código.
+    if ((error as { statusCode?: number }).statusCode === 404) return seed;
     // JSON ilegible o problema de conexión: se usa la semilla del código.
     console.error(`[panel] no se pudo leer ${name} del almacenamiento`, error);
     return seed;
   }
+}
+
+/**
+ * Lectura para las páginas públicas: guarda el JSON en la caché de Next.js, así una
+ * visita no espera un viaje a Azure Blob por cada sección. Guardar desde el panel
+ * invalida la etiqueta (`api/panel/save`) y el cambio se ve en la visita siguiente.
+ * El vencimiento de una hora es solo una red de seguridad.
+ */
+function readCached<T>(name: BlobName, seed: T): Promise<T> {
+  return unstable_cache(() => read(name, seed), ["panel", name], {
+    tags: [cacheTag(name)],
+    revalidate: 3600,
+  })();
 }
 
 export async function write<T>(name: CollectionName, data: T): Promise<void> {
@@ -147,11 +166,12 @@ const seedCoberturas: AdminCoverage[] = (obrasSocialesContent.coverages ?? []).m
 
 /* ── Lectores usados por las páginas públicas ─────────────────────────────── */
 
+/** Para el panel (sin caché). */
 export const getHeroSlidesAdmin = () => read<AdminHeroSlide[]>("hero", seedHero);
 
 /** Diapositivas del hero en el formato que usa la home. */
 export async function getHeroSlides(): Promise<HeroSlide[]> {
-  const slides = await getHeroSlidesAdmin();
+  const slides = await readCached<AdminHeroSlide[]>("hero", seedHero);
   // Red de seguridad: si lo guardado quedó vacío, la home no se queda sin hero.
   const usable = slides.filter((slide) => slide.title.trim());
   return (usable.length > 0 ? usable : seedHero).map((slide) => ({
@@ -169,27 +189,30 @@ export async function getHeroSlides(): Promise<HeroSlide[]> {
   }));
 }
 
-export const getTeamGroups = () => read<AdminTeamGroup[]>("equipo", seedEquipo);
-export const getPressItems = () => read<AdminPressItem[]>("prensa", seedPrensa);
-export const getStories = () => read<AdminStory[]>("historias", []);
-export const getLogos = () => read<AdminLogo[]>("logos", seedLogos);
-export const getAwards = () => read<AdminAward[]>("premios", seedPremios);
-export const getCoverages = () => read<AdminCoverage[]>("obras-sociales", seedCoberturas);
+export const getTeamGroups = () => readCached<AdminTeamGroup[]>("equipo", seedEquipo);
+export const getPressItems = () => readCached<AdminPressItem[]>("prensa", seedPrensa);
+export const getStories = () => readCached<AdminStory[]>("historias", []);
+export const getLogos = () => readCached<AdminLogo[]>("logos", seedLogos);
+export const getAwards = () => readCached<AdminAward[]>("premios", seedPremios);
+export const getCoverages = () => readCached<AdminCoverage[]>("obras-sociales", seedCoberturas);
 
-/** Lector genérico por nombre, para el panel. */
+/** Para el panel (sin caché). */
+export const getTeamGroupsAdmin = () => read<AdminTeamGroup[]>("equipo", seedEquipo);
+
+/** Lector genérico por nombre, para el panel: sin caché, siempre lo último guardado. */
 export async function getCollection(name: CollectionName) {
   switch (name) {
     case "hero":
       return getHeroSlidesAdmin();
     case "equipo":
-      return getTeamGroups();
+      return getTeamGroupsAdmin();
     case "prensa":
-      return getPressItems();
+      return read<AdminPressItem[]>("prensa", seedPrensa);
     case "logos":
-      return getLogos();
+      return read<AdminLogo[]>("logos", seedLogos);
     case "premios":
-      return getAwards();
+      return read<AdminAward[]>("premios", seedPremios);
     case "obras-sociales":
-      return getCoverages();
+      return read<AdminCoverage[]>("obras-sociales", seedCoberturas);
   }
 }

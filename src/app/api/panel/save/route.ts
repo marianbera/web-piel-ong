@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
-import { write } from "@/lib/admin/store";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { cacheTag, write } from "@/lib/admin/store";
 import { COLLECTIONS, type CollectionName } from "@/lib/admin/types";
 
 /** Páginas públicas que hay que refrescar cuando cambia cada colección. */
@@ -59,6 +59,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 
+  revalidateTag(cacheTag(collection));
   for (const path of AFFECTED_PATHS[collection]) revalidatePath(path);
   return NextResponse.json({ ok: true });
 }
