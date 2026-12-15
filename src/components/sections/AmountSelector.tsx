@@ -156,7 +156,7 @@ export default function AmountSelector({
                 className={amountTile(isActive)}
               >
                 {isActive && <Check />}
-                <span className="font-heading text-lg font-bold tabular-nums leading-none sm:text-xl">
+                <span className="text-lg font-semibold tabular-nums leading-none tracking-tight sm:text-xl">
                   {option.label}
                 </span>
                 {/* PIEL pidió que debajo de cada monto se aclare la modalidad. */}
@@ -191,7 +191,7 @@ export default function AmountSelector({
             <div className="relative mt-2">
               <span
                 aria-hidden
-                className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 font-heading text-2xl font-bold text-piel-navy/50"
+                className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-2xl font-semibold text-piel-navy/50"
               >
                 $
               </span>
@@ -207,7 +207,7 @@ export default function AmountSelector({
                 onChange={(e) => onCustomChange(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 9))}
                 aria-describedby="donation-custom-hint"
                 aria-invalid={customAmount !== "" && !customValid}
-                className="w-full rounded-2xl border-2 border-piel-navy/15 bg-piel-offwhite/60 py-3.5 pl-11 pr-4 font-heading text-2xl font-bold tabular-nums text-piel-navy transition placeholder:font-sans placeholder:text-lg placeholder:font-normal placeholder:text-piel-text/30 focus:border-piel-navy focus:bg-white focus:outline-none focus:ring-4 focus:ring-piel-blue-soft/30"
+                className="w-full rounded-2xl border-2 border-piel-navy/15 bg-piel-offwhite/60 py-3.5 pl-11 pr-4 text-2xl font-semibold tabular-nums tracking-tight text-piel-navy transition placeholder:text-lg placeholder:font-normal placeholder:text-piel-text/30 focus:border-piel-navy focus:bg-white focus:outline-none focus:ring-4 focus:ring-piel-blue-soft/30"
               />
             </div>
             <p

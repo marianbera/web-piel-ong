@@ -10,6 +10,8 @@ interface RevealProps {
   className?: string;
   /** Dirección del desplazamiento de entrada. */
   direction?: "up" | "down" | "none";
+  /** En `false` muestra el contenido de entrada, sin animación. */
+  animate?: boolean;
 }
 
 const OFFSET = { up: 20, down: -20, none: 0 } as const;
@@ -28,9 +30,12 @@ export default function Reveal({
   delay = 0,
   className = "",
   direction = "up",
+  animate = true,
 }: RevealProps) {
   const reduceMotion = useReducedMotion();
   const y = reduceMotion ? 0 : OFFSET[direction];
+
+  if (!animate) return <div className={className}>{children}</div>;
 
   return (
     <motion.div

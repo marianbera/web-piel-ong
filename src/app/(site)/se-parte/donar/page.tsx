@@ -1,11 +1,9 @@
 import type { ComponentType, SVGProps } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import PageHeader from "@/components/ui/PageHeader";
 import PageBody from "@/components/ui/PageBody";
 import DonationForm from "@/components/sections/DonationForm";
 import TextImageSplit from "@/components/sections/TextImageSplit";
-import Reveal from "@/components/ui/Reveal";
 import RichText from "@/components/ui/RichText";
 import CopyButton from "@/components/ui/CopyButton";
 import {
@@ -38,7 +36,7 @@ const DESTINOS: { icon: Icon; title: string; text: string }[] = [
 ];
 
 export default async function DonarPage() {
-  const { header, intro, paragraphs, image, durationOptions } = donarContent;
+  const { intro, paragraphs, image, durationOptions } = donarContent;
   // Montos y datos bancarios: los que se editan en el panel (/panel/donar).
   const config = await getDonarConfig();
   const datosBancarios = config.banco;
@@ -60,25 +58,24 @@ export default async function DonarPage() {
 
   return (
     <>
-      <PageHeader {...header} />
-
-      {/* Los montos arriba de todo: PIEL pidió verlos sin scrollear. En mobile el
+      {/* Sin banner ni animaciones de entrada: el título y los montos se ven de
+          inmediato. Los montos arriba de todo: PIEL pidió verlos sin scrollear. En mobile el
           orden es intro → formulario → destinos; en escritorio, el formulario a la
           derecha ocupando las dos filas. */}
       <PageBody tone="offwhite" intensity="subtle" padding="none">
         <div className="grid gap-8 py-8 sm:gap-10 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-10 lg:py-20">
-          <Reveal className="lg:col-start-1 lg:row-start-1 lg:pt-4">
-            <p className="hidden text-xs font-semibold uppercase tracking-[0.2em] text-piel-burgundy lg:block">Sumate</p>
-            <h2 className="mt-3 hidden text-3xl font-bold leading-tight text-piel-navy sm:text-4xl lg:block lg:text-[2.75rem]">
+          <div className="lg:col-start-1 lg:row-start-1 lg:pt-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-piel-burgundy">Sumate</p>
+            <h1 className="mt-3 text-3xl font-bold leading-tight text-piel-navy sm:text-4xl lg:text-[2.75rem]">
               Tu aporte se transforma en tratamiento
-            </h2>
-            <span aria-hidden className="accent-bar-h mt-5 hidden h-1 w-16 rounded-full lg:block" />
-            <p className="max-w-xl text-base text-piel-text/80 sm:text-lg lg:mt-6">
+            </h1>
+            <span aria-hidden className="accent-bar-h mt-5 block h-1 w-16 rounded-full" />
+            <p className="mt-6 max-w-xl text-base text-piel-text/80 sm:text-lg">
               <RichText text={intro} />
             </p>
-          </Reveal>
+          </div>
 
-          <Reveal delay={100} className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
             <div id="online" className="scroll-mt-28 lg:sticky lg:top-28">
               {pagoOnlineActivo ? (
                 <div className="overflow-hidden rounded-[2rem] bg-white shadow-[0_30px_70px_-30px_rgb(30_26_71/0.45)] ring-1 ring-piel-navy/5">
@@ -140,16 +137,16 @@ export default async function DonarPage() {
                 </div>
               )}
             </div>
-          </Reveal>
+          </div>
 
           <div className="lg:col-start-1 lg:row-start-2">
-            <Reveal delay={150}>
+            <div>
               <p className="text-sm font-semibold text-piel-navy">A dónde va tu donación</p>
-            </Reveal>
+            </div>
             <ul className="mt-4 grid gap-3">
-              {DESTINOS.map((item, i) => (
+              {DESTINOS.map((item) => (
                 <li key={item.title}>
-                <Reveal delay={200 + i * 80}>
+                <div>
                   <div className="flex items-start gap-4 rounded-3xl bg-white/80 p-4 ring-1 ring-piel-navy/5 sm:p-5">
                     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-piel-blue-soft/25 text-piel-navy">
                       <item.icon aria-hidden className="h-5 w-5" />
@@ -159,12 +156,12 @@ export default async function DonarPage() {
                       <p className="no-justify mt-0.5 text-sm text-piel-text/70">{item.text}</p>
                     </div>
                   </div>
-                </Reveal>
+                </div>
                 </li>
               ))}
             </ul>
 
-            <Reveal delay={450}>
+            <div>
               <ul className="mt-6 flex flex-wrap gap-2 text-xs font-medium text-piel-navy/80">
                 <li className="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1.5 ring-1 ring-piel-navy/5">
                   <ShieldIcon aria-hidden className="h-4 w-4 text-piel-blue" />
@@ -186,7 +183,7 @@ export default async function DonarPage() {
                   </li>
                 )}
               </ul>
-            </Reveal>
+            </div>
           </div>
         </div>
       </PageBody>
@@ -196,7 +193,7 @@ export default async function DonarPage() {
       {hayTransferencia && (
         <PageBody tone="white" intensity="subtle" padding="lg">
           <div id="transferencia" className="grid scroll-mt-28 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,36rem)] lg:items-center lg:gap-16">
-            <Reveal>
+            <div>
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-piel-burgundy">
                 Otra forma de colaborar
               </p>
@@ -215,9 +212,9 @@ export default async function DonarPage() {
                   →
                 </span>
               </Link>
-            </Reveal>
+            </div>
 
-            <Reveal delay={120}>
+            <div>
               <div className="overflow-hidden rounded-[2rem] shadow-[0_30px_70px_-30px_rgb(30_26_71/0.5)] ring-1 ring-piel-navy/5">
                 {destacados.length > 0 && (
                   <div className="bg-piel-gradient-navy relative grid gap-4 overflow-hidden p-6 text-white sm:p-8">
@@ -250,7 +247,7 @@ export default async function DonarPage() {
                   </dl>
                 )}
               </div>
-            </Reveal>
+            </div>
           </div>
         </PageBody>
       )}
@@ -262,6 +259,7 @@ export default async function DonarPage() {
           title="Por qué tu aporte importa"
           body={paragraphs ?? []}
           image={image}
+          animate={false}
         />
       </PageBody>
     </>

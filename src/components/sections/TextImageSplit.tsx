@@ -6,6 +6,8 @@ import Reveal from "@/components/ui/Reveal";
 import RichText from "@/components/ui/RichText";
 
 interface TextImageSplitProps {
+  /** En `false` el bloque aparece sin animación de entrada. */
+  animate?: boolean;
   eyebrow?: string;
   title?: string;
   body: string | string[];
@@ -32,6 +34,7 @@ export default function TextImageSplit({
   panelIcon,
   reverse = false,
   align = "center",
+  animate = true,
 }: TextImageSplitProps) {
   const paragraphs = Array.isArray(body) ? body : [body];
   const arrow = (
@@ -46,7 +49,7 @@ export default function TextImageSplit({
         align === "center" ? "lg:items-center" : "lg:items-start"
       }`}
     >
-      <Reveal className={reverse ? "lg:order-2" : undefined} direction="up">
+      <Reveal animate={animate} className={reverse ? "lg:order-2" : undefined} direction="up">
         {eyebrow && (
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-piel-burgundy">
             {eyebrow}
@@ -83,7 +86,7 @@ export default function TextImageSplit({
             </Link>
           ))}
       </Reveal>
-      <Reveal className={reverse ? "lg:order-1" : undefined} delay={150} direction="up">
+      <Reveal animate={animate} className={reverse ? "lg:order-1" : undefined} delay={150} direction="up">
         {image ? (
           <div className="relative aspect-[4/3] w-full overflow-hidden rounded-3xl shadow-lg">
             <Image
