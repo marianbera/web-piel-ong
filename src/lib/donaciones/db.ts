@@ -517,6 +517,15 @@ export async function cerrarConexion() {
 
 /* ── Lectura para el panel ────────────────────────────────────────────────── */
 
+/*
+ * El panel muestra solo lo que Mercado Pago conoce: donaciones con id de pago y
+ * aportes mensuales con id de suscripción. Las filas que se crean al tocar
+ * "Donar" (ver crearDonacionPendiente) quedan en la base para guardar el nombre
+ * y la duración elegidos, pero si la persona cierra MP sin pagar nunca reciben
+ * un id y no aparecen. Un pago en efectivo o transferencia sin acreditar sí
+ * tiene id: se ve como "pendiente", que es lo que es.
+ */
+
 export interface ResumenDonaciones {
   totalAprobadoMes: number;
   cantidadAprobadaMes: number;
@@ -543,6 +552,7 @@ export async function obtenerResumen(): Promise<ResumenDonaciones> {
         COALESCE(SUM(monto) FILTER (WHERE estado = 'aprobada'), 0) AS total_historico,
         COUNT(*) FILTER (WHERE estado = 'pendiente') AS pendientes
       FROM donaciones
+      WHERE mp_payment_id IS NOT NULL
     `,
     sql`
       SELECT COUNT(*) AS activas, COALESCE(SUM(monto), 0) AS monto_activo
@@ -619,12 +629,13 @@ export async function obtenerEstadisticas(): Promise<EstadisticasDonaciones> {
     sql`
       SELECT to_char(date_trunc('month', creado_en), 'YYYY-MM') AS mes, COUNT(*) AS altas
       FROM suscripciones
-      WHERE creado_en >= date_trunc('month', now()) - interval '11 months'
+      WHERE mp_preapproval_id IS NOT NULL
+        AND creado_en >= date_trunc('month', now()) - interval '11 months'
       GROUP BY 1
     `,
     sql`
       SELECT estado AS clave, COUNT(*) AS cantidad, COALESCE(SUM(monto), 0) AS monto
-      FROM donaciones GROUP BY estado
+      FROM donaciones WHERE mp_payment_id IS NOT NULL GROUP BY estado
     `,
     sql`
       SELECT COALESCE(NULLIF(metodo_pago, ''), 'sin_dato') AS clave,
@@ -634,7 +645,7 @@ export async function obtenerEstadisticas(): Promise<EstadisticasDonaciones> {
     `,
     sql`
       SELECT estado AS clave, COUNT(*) AS cantidad, COALESCE(SUM(monto), 0) AS monto
-      FROM suscripciones GROUP BY estado
+      FROM suscripciones WHERE mp_preapproval_id IS NOT NULL GROUP BY estado
     `,
   ]);
 
@@ -665,7 +676,9 @@ export async function listarSuscripciones(limite = 200): Promise<Suscripcion[]> 
   await ensureSchema();
   const sql = client();
   const filas = await sql`
-    SELECT * FROM suscripciones ORDER BY creado_en DESC LIMIT ${limite}
+    SELECT * FROM suscripciones
+    WHERE mp_preapproval_id IS NOT NULL
+    ORDER BY creado_en DESC LIMIT ${limite}
   `;
   return filas as unknown as Suscripcion[];
 }
@@ -675,7 +688,9 @@ export async function listarDonaciones(limite = 200): Promise<Donacion[]> {
   await ensureSchema();
   const sql = client();
   const filas = await sql`
-    SELECT * FROM donaciones ORDER BY creado_en DESC LIMIT ${limite}
+    SELECT * FROM donaciones
+    WHERE mp_payment_id IS NOT NULL
+    ORDER BY creado_en DESC LIMIT ${limite}
   `;
   return filas as unknown as Donacion[];
 }
