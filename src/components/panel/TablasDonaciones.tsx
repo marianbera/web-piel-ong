@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useMemo, useState, useTransition, type ReactNode } from "react";
 import type {
   Donacion,
   EstadoDonacion,
@@ -29,6 +30,7 @@ import {
   rangoDelFiltro,
   type FiltroFecha,
 } from "@/lib/donaciones/periodo";
+import type { MarcasNuevos, NuevoDonante } from "@/lib/donaciones/nuevos";
 
 // ---- Piezas comunes ----
 
@@ -350,6 +352,37 @@ function CeldaFecha({ valor, conHora = true }: { valor: Date; conHora?: boolean 
   );
 }
 
+/**
+ * Tag de donante nuevo: en la fila de su primer aporte, durante 60 días. Cuando
+ * ya se le agradeció queda en gris, para no escribirle dos veces.
+ */
+export function EtiquetaNuevo({ agradecido }: { agradecido: boolean }) {
+  return agradecido ? (
+    <span
+      title="Donante nuevo: ya se le agradeció"
+      className="ml-2 inline-flex items-center gap-1 rounded-full bg-slate-100/90 px-2 py-0.5 align-middle text-[0.6875rem] font-semibold text-slate-600 ring-1 ring-slate-400/20"
+    >
+      <span aria-hidden>✓</span> Nuevo
+    </span>
+  ) : (
+    <span
+      title="Primer aporte de esta persona: falta agradecerle"
+      className="ml-2 inline-flex items-center rounded-full bg-piel-burgundy/10 px-2 py-0.5 align-middle text-[0.6875rem] font-semibold text-piel-burgundy ring-1 ring-piel-burgundy/20"
+    >
+      Nuevo
+    </span>
+  );
+}
+
+function NombreDonante({ nombre, marca }: { nombre: string; marca: boolean | undefined }) {
+  return (
+    <span className="block font-medium text-piel-navy">
+      {nombre}
+      {marca !== undefined && <EtiquetaNuevo agradecido={marca} />}
+    </span>
+  );
+}
+
 const theadClass = "border-b border-piel-navy/10 text-xs uppercase tracking-wide text-piel-text/55";
 const filaClass = "border-b border-piel-navy/5 transition last:border-0 hover:bg-white/50";
 
@@ -365,7 +398,7 @@ const ESTADOS_DONACION: { valor: EstadoDonacion; nombre: string }[] = [
   { valor: "devuelta", nombre: "Devueltas" },
 ];
 
-export function TablaDonaciones({ donaciones }: { donaciones: Donacion[] }) {
+export function TablaDonaciones({ donaciones, marcas = {} }: { donaciones: Donacion[]; marcas?: MarcasNuevos }) {
   const [busqueda, setBusqueda] = useState("");
   const [estado, setEstado] = useState("");
   const [frecuencia, setFrecuencia] = useState("");
@@ -487,7 +520,7 @@ export function TablaDonaciones({ donaciones }: { donaciones: Donacion[] }) {
               <tr key={donacion.id} className={filaClass}>
                 <CeldaFecha valor={new Date(donacion.creado_en)} />
                 <td className="px-5 py-3">
-                  <span className="block font-medium text-piel-navy">{donacion.nombre}</span>
+                  <NombreDonante nombre={donacion.nombre} marca={marcas[`d:${donacion.id}`]} />
                   <span className="block text-xs text-piel-text/60">{donacion.email}</span>
                 </td>
                 <td className="whitespace-nowrap px-5 py-3 text-right font-semibold tabular-nums text-piel-navy">
@@ -534,7 +567,13 @@ const ESTADOS_SUSCRIPCION: { valor: EstadoSuscripcion; nombre: string }[] = [
   { valor: "cancelada", nombre: "Cancelados" },
 ];
 
-export function TablaAportes({ suscripciones }: { suscripciones: Suscripcion[] }) {
+export function TablaAportes({
+  suscripciones,
+  marcas = {},
+}: {
+  suscripciones: Suscripcion[];
+  marcas?: MarcasNuevos;
+}) {
   const [busqueda, setBusqueda] = useState("");
   const [estado, setEstado] = useState("");
   const [orden, setOrden] = useState(ORDEN_APORTES);
@@ -615,7 +654,10 @@ export function TablaAportes({ suscripciones }: { suscripciones: Suscripcion[] }
               <tr key={suscripcion.id} className={filaClass}>
                 <CeldaFecha valor={new Date(suscripcion.creado_en)} />
                 <td className="px-5 py-3">
-                  <span className="block font-medium text-piel-navy">{suscripcion.nombre}</span>
+                  <NombreDonante
+                    nombre={suscripcion.nombre}
+                    marca={suscripcion.mp_preapproval_id ? marcas[`s:${suscripcion.mp_preapproval_id}`] : undefined}
+                  />
                   <span className="block text-xs text-piel-text/60">{suscripcion.email}</span>
                 </td>
                 <td className="whitespace-nowrap px-5 py-3 text-right font-semibold tabular-nums text-piel-navy">
@@ -651,8 +693,10 @@ export function TablaTransferencias({
   onEditar,
   onBorrar,
   ocupada,
+  marcas = {},
 }: {
   transferencias: Transferencia[];
+  marcas?: MarcasNuevos;
   onEditar: (transferencia: Transferencia) => void;
   onBorrar: (transferencia: Transferencia) => void;
   /** Id de la fila que se está borrando: sus botones quedan deshabilitados. */
@@ -748,7 +792,7 @@ export function TablaTransferencias({
               <tr key={t.id} className={filaClass}>
                 <CeldaFecha valor={new Date(`${t.fecha}T12:00:00Z`)} conHora={false} />
                 <td className="px-5 py-3">
-                  <span className="block font-medium text-piel-navy">{t.nombre}</span>
+                  <NombreDonante nombre={t.nombre} marca={marcas[`t:${t.id}`]} />
                   {(t.email || t.documento) && (
                     <span className="block text-xs text-piel-text/60">
                       {[t.documento, t.email].filter(Boolean).join(" · ")}
@@ -802,6 +846,282 @@ export function TablaTransferencias({
       </div>
 
       <Paginacion {...paginacion} unidad="transferencias" />
+    </>
+  );
+}
+
+// ---- Nuevos donantes ----
+
+type ClaveNuevo = "fecha" | "donante" | "monto" | "hasta";
+const ORDEN_NUEVOS: Orden<ClaveNuevo> = { clave: "fecha", direccion: "desc" };
+
+const MEDIO_NUEVO: Record<NuevoDonante["medio"], string> = {
+  unica: "Donación única",
+  mensual: "Aporte mensual",
+  transferencia: "Transferencia",
+};
+
+const ASUNTO_GRACIAS = "¡Gracias por tu donación a PIEL!";
+
+/** "2027-02-12" → "12 feb 2027". */
+const fechaDeDia = (dia: string) => fechaCorta(new Date(`${dia}T15:00:00Z`));
+
+/**
+ * Quién donó por primera vez, para escribirle y agradecerle. Al tocar "Ya le
+ * agradecí" se guarda en la base y la fila pasa a "Agradecidos"; el tag se va
+ * solo a los 60 días del primer aporte. `router.refresh()` vuelve a leer la
+ * base, así el número de la solapa y los tags de las otras tablas quedan al día.
+ */
+export function TablaNuevosDonantes({ nuevos, dias }: { nuevos: NuevoDonante[]; dias: number }) {
+  const router = useRouter();
+  const [, startTransition] = useTransition();
+  const [busqueda, setBusqueda] = useState("");
+  const [estado, setEstado] = useState("pendientes");
+  const [orden, setOrden] = useState(ORDEN_NUEVOS);
+  // Lo que se tocó y todavía no volvió de la base: clave → agradecido o no.
+  const [cambios, setCambios] = useState<Record<string, boolean>>({});
+  const [guardando, setGuardando] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string; deshacer?: NuevoDonante } | null>(null);
+
+  const agradecido = (n: NuevoDonante) => cambios[n.clave] ?? n.agradecidoEn !== null;
+
+  const filas = useMemo(() => {
+    const filtradas = nuevos.filter(
+      (n) =>
+        (estado === "todos" || (estado === "agradecidos") === (cambios[n.clave] ?? n.agradecidoEn !== null)) &&
+        coincide(busqueda, n.nombre, n.email, n.documento)
+    );
+    return ordenar(filtradas, orden, (n, clave) => {
+      switch (clave) {
+        case "fecha":
+          return n.primerAporte;
+        case "donante":
+          return n.nombre;
+        case "monto":
+          return n.monto;
+        case "hasta":
+          return n.hasta;
+      }
+    });
+  }, [nuevos, estado, cambios, busqueda, orden]);
+
+  const { visibles, paginacion } = usePaginacion(filas, JSON.stringify([busqueda, estado, orden]));
+
+  const marcar = async (n: NuevoDonante, valor: boolean) => {
+    setGuardando(n.clave);
+    setAviso(null);
+    setCambios((c) => ({ ...c, [n.clave]: valor }));
+    try {
+      const respuesta = await fetch("/api/panel/agradecidos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clave: n.clave, agradecido: valor }),
+      });
+      const resultado = await respuesta.json().catch(() => ({}));
+      if (!respuesta.ok) throw new Error(resultado.error ?? "No se pudo guardar. Probá de nuevo.");
+      setAviso(
+        valor
+          ? { tipo: "ok", texto: `${n.nombre} quedó como agradecido.`, deshacer: n }
+          : { tipo: "ok", texto: `${n.nombre} volvió a "Sin agradecer".` }
+      );
+      startTransition(() => router.refresh());
+    } catch (caught) {
+      setCambios((c) => {
+        const resto = { ...c };
+        delete resto[n.clave];
+        return resto;
+      });
+      setAviso({
+        tipo: "error",
+        texto: caught instanceof TypeError ? "No hay conexión. Probá de nuevo en un momento." : (caught as Error).message,
+      });
+    } finally {
+      setGuardando(null);
+    }
+  };
+
+  const emails = [...new Set(filas.map((n) => n.email).filter(Boolean))];
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(emails.join(", "));
+      setAviso({
+        tipo: "ok",
+        texto: `${emails.length === 1 ? "Se copió 1 email" : `Se copiaron ${emails.length} emails`}: pegalos en "CCO" del mail, así nadie ve las direcciones de los demás.`,
+      });
+    } catch {
+      setAviso({ tipo: "error", texto: "El navegador no dejó copiar. Seleccioná los emails de la tabla a mano." });
+    }
+  };
+
+  if (nuevos.length === 0) {
+    return (
+      <div className="glass mt-6 rounded-3xl border-dashed p-6">
+        <h2 className="font-semibold text-piel-navy">Todavía no hay donantes nuevos</h2>
+        <p className="mt-2 text-sm text-piel-text/75">
+          Cada persona que done por primera vez va a aparecer acá durante {dias} días, para que le escribas y le
+          agradezcas.
+        </p>
+      </div>
+    );
+  }
+
+  const enc = { orden, onOrden: setOrden };
+  const hayFiltros = Boolean(busqueda || estado !== "pendientes");
+
+  return (
+    <>
+      <BarraFiltros
+        mostrando={filas.length}
+        // Sin filtros a la vista se muestran los que faltan agradecer: ese es el total.
+        total={hayFiltros ? nuevos.length : filas.length}
+        hayFiltros={hayFiltros}
+        onLimpiar={() => {
+          setBusqueda("");
+          setEstado("pendientes");
+        }}
+      >
+        <Buscador valor={busqueda} onChange={setBusqueda} placeholder="Buscar por nombre o email" />
+        <Selector
+          etiqueta="Agradecimiento"
+          valor={estado}
+          onChange={setEstado}
+          opciones={[
+            { valor: "pendientes", nombre: "Sin agradecer" },
+            { valor: "agradecidos", nombre: "Ya agradecidos" },
+            { valor: "todos", nombre: "Todos" },
+          ]}
+        />
+        <button
+          type="button"
+          onClick={copiar}
+          disabled={emails.length === 0}
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-piel-navy/12 bg-white/80 px-3.5 py-2.5 text-[0.8125rem] font-semibold text-piel-navy transition hover:bg-piel-navy hover:text-white disabled:pointer-events-none disabled:opacity-40 sm:text-sm"
+        >
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <rect x="9" y="9" width="11" height="11" rx="2" />
+            <path strokeLinecap="round" d="M5 15V6a2 2 0 0 1 2-2h9" />
+          </svg>
+          Copiar {emails.length === 1 ? "1 email" : `${emails.length} emails`}
+        </button>
+      </BarraFiltros>
+
+      {aviso && (
+        <p
+          role="status"
+          className={`mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-4 py-2.5 text-sm ${
+            aviso.tipo === "ok" ? "bg-green-50/90 text-green-800" : "bg-red-50/90 text-red-800"
+          }`}
+        >
+          {aviso.texto}
+          {aviso.deshacer && (
+            <button
+              type="button"
+              onClick={() => aviso.deshacer && marcar(aviso.deshacer, false)}
+              className="font-semibold underline underline-offset-2"
+            >
+              Deshacer
+            </button>
+          )}
+        </p>
+      )}
+
+      <div className="glass mt-3 overflow-x-auto rounded-[1.75rem]">
+        <table className="w-full min-w-[56rem] text-left text-sm">
+          <thead className={theadClass}>
+            <tr>
+              <Encabezado clave="fecha" primero="desc" {...enc}>Primer aporte</Encabezado>
+              <Encabezado clave="donante" {...enc}>Donante</Encabezado>
+              <Encabezado clave="monto" primero="desc" derecha {...enc}>Monto</Encabezado>
+              <th className="px-5 py-3.5 font-semibold">Cómo donó</th>
+              <Encabezado clave="hasta" {...enc}>Nuevo hasta</Encabezado>
+              <th className="px-5 py-3.5 font-semibold">Agradecimiento</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filas.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-5 py-10 text-center text-sm text-piel-text/60">
+                  {estado === "pendientes" && !busqueda
+                    ? "No queda nadie por agradecer. ¡Bien ahí!"
+                    : "Nada coincide con los filtros elegidos."}
+                </td>
+              </tr>
+            )}
+            {visibles.map((n) => {
+              const listo = agradecido(n);
+              return (
+                <tr key={n.clave} className={filaClass}>
+                  <CeldaFecha valor={new Date(n.primerAporte)} conHora={n.medio !== "transferencia"} />
+                  <td className="px-5 py-3">
+                    <span className="block font-medium text-piel-navy">{n.nombre}</span>
+                    {n.email ? (
+                      <a
+                        href={`mailto:${n.email}?subject=${encodeURIComponent(ASUNTO_GRACIAS)}`}
+                        className="block text-xs text-piel-blue underline-offset-2 hover:underline"
+                      >
+                        {n.email}
+                      </a>
+                    ) : (
+                      <span className="block text-xs text-piel-burgundy/80">
+                        Sin email{n.documento ? ` · ${n.documento}` : ""}: no se le puede escribir
+                      </span>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap px-5 py-3 text-right tabular-nums">
+                    <span className="block font-semibold text-piel-navy">{pesos.format(n.monto)}</span>
+                    {n.aportes > 1 && (
+                      <span className="block text-xs text-piel-text/55">
+                        {n.aportes} aportes · {pesos.format(n.total)}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-5 py-3 text-piel-text/70">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        aria-hidden
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: n.medio === "mensual" ? SERIES.mensual : SERIES.unica }}
+                      />
+                      {MEDIO_NUEVO[n.medio]}
+                    </span>
+                    {n.metodoPago && <span className="block text-xs text-piel-text/55">{nombreMedio(n.metodoPago)}</span>}
+                  </td>
+                  <td className="whitespace-nowrap px-5 py-3 text-[0.8125rem] text-piel-text/70">{fechaDeDia(n.hasta)}</td>
+                  <td className="whitespace-nowrap px-5 py-3">
+                    {listo ? (
+                      <span className="inline-flex items-center gap-2">
+                        <span className="rounded-full bg-green-100/80 px-2.5 py-1 text-xs font-semibold text-green-800 ring-1 ring-green-600/15">
+                          ✓ Agradecido{n.agradecidoEn ? ` el ${fechaCorta(new Date(n.agradecidoEn))}` : ""}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => marcar(n, false)}
+                          disabled={guardando === n.clave}
+                          className="text-xs font-semibold text-piel-text/55 underline-offset-2 hover:text-piel-navy hover:underline disabled:opacity-40"
+                        >
+                          Desmarcar
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => marcar(n, true)}
+                        disabled={guardando === n.clave}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-full bg-piel-navy px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-piel-navy/85 disabled:opacity-40"
+                      >
+                        <span aria-hidden>✓</span>
+                        {guardando === n.clave ? "Guardando…" : "Ya le agradecí"}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <Paginacion {...paginacion} unidad="donantes" />
     </>
   );
 }

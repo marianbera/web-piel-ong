@@ -5,6 +5,7 @@ import { useRef, useState, useTransition, type ReactNode } from "react";
 import type { Transferencia } from "@/lib/donaciones/db";
 import { hoyEnArgentina, leerMonto } from "@/lib/donaciones/transferencias";
 import { pesos } from "@/lib/donaciones/formato";
+import type { MarcasNuevos } from "@/lib/donaciones/nuevos";
 import { TablaTransferencias, fechaDeTransferencia } from "@/components/panel/TablasDonaciones";
 import { cardClass, inputClass, labelClass, primaryButton, secondaryButton } from "@/components/panel/ui";
 
@@ -270,8 +271,11 @@ function Formulario({
 export default function Transferencias({
   transferencias,
   cuentaDestino,
+  marcas,
 }: {
   transferencias: Transferencia[];
+  /** Filas con el tag de donante nuevo (ver nuevos.ts). */
+  marcas?: MarcasNuevos;
   /** Cómo se nombra la cuenta de PIEL donde llegan, por ejemplo "Santander · ASOCIACION.PIEL". */
   cuentaDestino: string;
 }) {
@@ -355,6 +359,7 @@ export default function Transferencias({
         onEditar={abrir}
         onBorrar={borrar}
         ocupada={borrando}
+        marcas={marcas}
       />
     </div>
   );

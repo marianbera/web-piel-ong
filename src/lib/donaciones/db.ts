@@ -216,6 +216,15 @@ function ensureSchema() {
         )
       `;
       await sql`CREATE INDEX IF NOT EXISTS transferencias_fecha_idx ON transferencias (fecha DESC)`;
+
+      // Agregada en dic. 2026: a qué donantes nuevos ya se les agradeció (ver nuevos.ts).
+      // `clave` identifica a la persona ("email:…", "doc:…" o "nombre:…").
+      await sql`
+        CREATE TABLE IF NOT EXISTS donantes_agradecidos (
+          clave          TEXT        PRIMARY KEY,
+          agradecido_en  TIMESTAMPTZ NOT NULL DEFAULT now()
+        )
+      `;
     })().catch((error) => {
       // Si falla, se reintenta en la próxima llamada en vez de quedar cacheado en error.
       schemaReady = null;
@@ -603,6 +612,30 @@ export async function guardarSuscripcionDeMP(datos: {
       mp_status      = EXCLUDED.mp_status,
       actualizado_en = now()
   `;
+}
+
+/* ── Agradecimientos a donantes nuevos ────────────────────────────────────── */
+
+/** Clave del donante → cuándo se le agradeció (ISO). */
+export async function listarAgradecidos(): Promise<Record<string, string>> {
+  await ensureSchema();
+  const sql = client();
+  const filas = await sql`SELECT clave, agradecido_en FROM donantes_agradecidos`;
+  return Object.fromEntries(filas.map((f) => [String(f.clave), new Date(f.agradecido_en).toISOString()]));
+}
+
+/** Marca (o desmarca) que ya se le escribió a un donante nuevo. */
+export async function marcarAgradecido(clave: string, agradecido: boolean) {
+  await ensureSchema();
+  const sql = client();
+  if (agradecido) {
+    await sql`
+      INSERT INTO donantes_agradecidos (clave) VALUES (${clave})
+      ON CONFLICT (clave) DO NOTHING
+    `;
+  } else {
+    await sql`DELETE FROM donantes_agradecidos WHERE clave = ${clave}`;
+  }
 }
 
 /** Cierra el pool: lo usan los scripts de línea de comandos al terminar. */

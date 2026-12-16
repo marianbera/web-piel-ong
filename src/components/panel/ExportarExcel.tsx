@@ -2,6 +2,7 @@
 
 import type { Donacion, Suscripcion, Transferencia } from "@/lib/donaciones/db";
 import { modalidad, nombreMedio } from "@/lib/donaciones/formato";
+import type { NuevoDonante } from "@/lib/donaciones/nuevos";
 import { crearXlsx, type Hoja } from "@/lib/xlsx";
 import { secondaryButton } from "@/components/panel/ui";
 
@@ -103,18 +104,60 @@ function hojaTransferencias(transferencias: Transferencia[]): Hoja {
   };
 }
 
-/** Descarga un Excel con tres solapas: donaciones, aportes mensuales y transferencias. */
+const MEDIO_NUEVO: Record<NuevoDonante["medio"], string> = {
+  unica: "Donación única",
+  mensual: "Aporte mensual",
+  transferencia: "Transferencia bancaria",
+};
+
+function hojaNuevos(nuevos: NuevoDonante[]): Hoja {
+  return {
+    nombre: "Nuevos donantes",
+    columnas: [
+      { titulo: "Primer aporte", ancho: 17 },
+      { titulo: "Nombre", ancho: 26 },
+      { titulo: "Email", ancho: 30 },
+      { titulo: "DNI o CUIT", ancho: 16 },
+      { titulo: "Monto", ancho: 13, formato: "moneda" },
+      { titulo: "Cómo donó", ancho: 20 },
+      { titulo: "Medio de pago", ancho: 22 },
+      { titulo: "Aportes desde entonces", ancho: 12 },
+      { titulo: "Nuevo hasta", ancho: 13 },
+      { titulo: "Agradecido el", ancho: 17 },
+    ],
+    filas: nuevos.map((n) => [
+      new Date(n.primerAporte),
+      n.nombre,
+      n.email,
+      n.documento,
+      n.monto,
+      MEDIO_NUEVO[n.medio],
+      n.metodoPago ? nombreMedio(n.metodoPago) : n.medio === "transferencia" ? "Transferencia bancaria" : "",
+      n.aportes,
+      aDia(n.hasta),
+      aFecha(n.agradecidoEn),
+    ]),
+  };
+}
+
+/**
+ * Descarga un Excel con una solapa por tabla: donaciones, aportes mensuales,
+ * transferencias y, si hay, nuevos donantes.
+ */
 export default function ExportarExcel({
   donaciones,
   suscripciones,
   transferencias,
+  nuevos = [],
 }: {
   donaciones: Donacion[];
   suscripciones: Suscripcion[];
   transferencias: Transferencia[];
+  nuevos?: NuevoDonante[];
 }) {
   const descargar = () => {
     const archivo = crearXlsx([
+      ...(nuevos.length ? [hojaNuevos(nuevos)] : []),
       hojaDonaciones(donaciones),
       hojaAportes(suscripciones),
       hojaTransferencias(transferencias),

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   isDonationsDbConfigured,
+  listarAgradecidos,
   listarDonaciones,
   listarSuscripciones,
   listarTransferencias,
@@ -16,9 +17,16 @@ import {
   type Transferencia,
 } from "@/lib/donaciones/db";
 import { isMercadoPagoConfigured } from "@/lib/donaciones/mercadopago";
-import { demoData, isDemoMode } from "@/lib/donaciones/demo";
+import { DEMO_CORTE_DIAS, demoAgradecidos, demoData, isDemoMode } from "@/lib/donaciones/demo";
+import {
+  DIAS_NUEVO,
+  calcularNuevosDonantes,
+  marcasDeNuevos,
+  sumarDias,
+  type NuevoDonante,
+} from "@/lib/donaciones/nuevos";
 import ExportarExcel from "@/components/panel/ExportarExcel";
-import { TablaAportes, TablaDonaciones } from "@/components/panel/TablasDonaciones";
+import { TablaAportes, TablaDonaciones, TablaNuevosDonantes } from "@/components/panel/TablasDonaciones";
 import { diaLocal, nombreMedio, pesos } from "@/lib/donaciones/formato";
 import {
   esMes,
@@ -158,11 +166,22 @@ const SOLAPAS = [
   // En mobile la solapa ocupa media fila: el nombre completo no entra.
   { clave: "aportes", nombre: "Aportes mensuales", corto: "Mensuales" },
   { clave: "transferencias", nombre: "Transferencias" },
+  // Quinta solapa: en mobile ocupa la fila entera, debajo de la grilla de 2×2.
+  { clave: "nuevos", nombre: "Nuevos donantes", ancho: true },
 ] as const;
 type Solapa = (typeof SOLAPAS)[number]["clave"];
 
 /** Solapas del tablero: cada una es un ?tab= distinto, así se pueden compartir y recargar. */
-function Solapas({ activa, cantidades }: { activa: Solapa; cantidades: Partial<Record<Solapa, number>> }) {
+function Solapas({
+  activa,
+  cantidades,
+  destacada,
+}: {
+  activa: Solapa;
+  cantidades: Partial<Record<Solapa, number>>;
+  /** Solapa cuyo número pide atención (donantes sin agradecer). */
+  destacada?: Solapa;
+}) {
   return (
     // En mobile, una grilla de 2×2 con solapas del mismo ancho; desde sm, una sola tira.
     <nav
@@ -172,13 +191,14 @@ function Solapas({ activa, cantidades }: { activa: Solapa; cantidades: Partial<R
       {SOLAPAS.map((solapa) => {
         const actual = solapa.clave === activa;
         const cantidad = cantidades[solapa.clave];
+        const llamativa = solapa.clave === destacada && !actual && Boolean(cantidad);
         return (
           <Link
             key={solapa.clave}
             href={solapa.clave === "resumen" ? "/panel/donaciones" : `/panel/donaciones?tab=${solapa.clave}`}
             scroll={false}
             aria-current={actual ? "page" : undefined}
-            className={`inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-2 text-[0.8125rem] font-semibold transition sm:gap-2 sm:px-4 sm:text-sm ${
+            className={`${"ancho" in solapa ? "col-span-2 sm:col-span-1 " : ""}inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-2 text-[0.8125rem] font-semibold transition sm:gap-2 sm:px-4 sm:text-sm ${
               actual
                 ? "bg-piel-navy text-white shadow-[0_6px_16px_-8px_rgb(30_26_71/0.6)]"
                 : "text-piel-navy/70 hover:bg-white/70 hover:text-piel-navy"
@@ -195,7 +215,11 @@ function Solapas({ activa, cantidades }: { activa: Solapa; cantidades: Partial<R
             {cantidad !== undefined && (
               <span
                 className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${
-                  actual ? "bg-white/20 text-white" : "bg-piel-navy/8 text-piel-navy/60"
+                  actual
+                    ? "bg-white/20 text-white"
+                    : llamativa
+                      ? "bg-piel-burgundy text-white"
+                      : "bg-piel-navy/8 text-piel-navy/60"
                 }`}
               >
                 {cantidad}
@@ -253,17 +277,20 @@ export default async function PanelDonacionesPage({
     porMedio: [],
     suscripcionesPorEstado: [],
   };
+  let agradecidos: Record<string, string> = {};
   let error: string | null = null;
 
   if (demo) {
     ({ donaciones, suscripciones, transferencias, resumen, estadisticas: stats } = demoData());
+    agradecidos = demoAgradecidos();
   } else try {
-    [donaciones, suscripciones, transferencias, resumen, stats] = await Promise.all([
+    [donaciones, suscripciones, transferencias, resumen, stats, agradecidos] = await Promise.all([
       listarDonaciones(),
       listarSuscripciones(),
       listarTransferencias(),
       obtenerResumen(),
       obtenerEstadisticas(),
+      listarAgradecidos(),
     ]);
   } catch (caught) {
     console.error("[panel] error leyendo donaciones", caught);
@@ -277,6 +304,19 @@ export default async function PanelDonacionesPage({
     const { banco } = await getDonarConfigAdmin();
     cuentaDestino = [banco.banco, banco.alias || (banco.cbu && `CBU ${banco.cbu}`)].filter(Boolean).join(" · ");
   }
+
+  // Donantes nuevos: se calculan con lo ya leído (ver nuevos.ts). En demo, los
+  // datos de ejemplo son de las últimas semanas: se cuentan desde hace 60 días.
+  const hoy = diaLocal(new Date());
+  const nuevos: NuevoDonante[] = calcularNuevosDonantes({
+    donaciones,
+    transferencias,
+    agradecidos,
+    hoy,
+    ...(demo ? { corte: sumarDias(hoy, -DEMO_CORTE_DIAS) } : {}),
+  });
+  const marcas = marcasDeNuevos(nuevos);
+  const sinAgradecer = nuevos.filter((n) => n.agradecidoEn === null).length;
 
   const totalesMes = stats.meses.map((m) => m.unica + m.mensual);
   const mesAnterior = totalesMes.length >= 2 ? totalesMes[totalesMes.length - 2] : 0;
@@ -407,7 +447,9 @@ export default async function PanelDonacionesPage({
               donaciones: donaciones.length,
               aportes: suscripciones.length,
               transferencias: transferencias.length,
+              nuevos: sinAgradecer,
             }}
+            destacada="nuevos"
           />
 
           {solapa === "resumen" && (
@@ -521,7 +563,7 @@ export default async function PanelDonacionesPage({
                 <ExportarExcel donaciones={donaciones} suscripciones={suscripciones} transferencias={transferencias} />
               </div>
 
-              <TablaDonaciones donaciones={donaciones} />
+              <TablaDonaciones donaciones={donaciones} marcas={marcas} />
 
               <p className="mt-4 text-xs text-piel-text/60">
                 Se muestran todas las donaciones registradas. El estado lo confirma Mercado Pago: una
@@ -546,7 +588,7 @@ export default async function PanelDonacionesPage({
                 <ExportarExcel donaciones={donaciones} suscripciones={suscripciones} transferencias={transferencias} />
               </div>
 
-              <TablaAportes suscripciones={suscripciones} />
+              <TablaAportes suscripciones={suscripciones} marcas={marcas} />
             </>
           )}
 
@@ -564,7 +606,39 @@ export default async function PanelDonacionesPage({
                 <ExportarExcel donaciones={donaciones} suscripciones={suscripciones} transferencias={transferencias} />
               </div>
 
-              <Transferencias transferencias={transferencias} cuentaDestino={cuentaDestino} />
+              <Transferencias transferencias={transferencias} cuentaDestino={cuentaDestino} marcas={marcas} />
+            </>
+          )}
+
+          {solapa === "nuevos" && (
+            <>
+              <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <h2 className="text-2xl font-bold text-piel-navy">Nuevos donantes</h2>
+                  <p className="mt-1 max-w-2xl text-sm text-piel-text/70">
+                    Las personas que donaron por primera vez, para escribirles y agradecerles. Cuando le
+                    escribas a alguien, tocá <strong>Ya le agradecí</strong>: así nadie recibe dos mails. Cada
+                    donante aparece acá durante {DIAS_NUEVO} días desde su primer aporte, y en las otras
+                    tablas lleva el tag <strong>Nuevo</strong>.
+                  </p>
+                </div>
+                <ExportarExcel
+                  donaciones={donaciones}
+                  suscripciones={suscripciones}
+                  transferencias={transferencias}
+                  nuevos={nuevos}
+                />
+              </div>
+
+              <TablaNuevosDonantes nuevos={nuevos} dias={DIAS_NUEVO} />
+
+              <p className="mt-4 text-xs text-piel-text/60">
+                Cuenta el primer pago aprobado de cada persona, sea una donación única, el primer cobro de
+                un aporte mensual o una transferencia cargada a mano. Se la reconoce por el email (o, en
+                las transferencias sin email, por el DNI/CUIT o el nombre). Se cuentan desde el 15 dic 2026,
+                cuando se sumó esta sección: el historial de Mercado Pago empieza en dic. 2025, así que
+                quien donó antes de esa fecha y vuelve a donar ahora puede aparecer como nuevo.
+              </p>
             </>
           )}
         </>

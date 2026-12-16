@@ -15,6 +15,18 @@ export function isDemoMode() {
   return process.env.NODE_ENV === "development" && !process.env.DATABASE_URL;
 }
 
+/**
+ * Agradecimientos en modo demo: en memoria, se pierden al reiniciar `next dev`.
+ * En `globalThis` para que el hot reload no los borre.
+ */
+const demoGlobal = globalThis as unknown as { __pielDemoAgradecidos?: Record<string, string> };
+export function demoAgradecidos() {
+  return (demoGlobal.__pielDemoAgradecidos ??= {});
+}
+
+/** En demo, los donantes nuevos se cuentan desde hace 60 días: todos los de ejemplo son recientes. */
+export const DEMO_CORTE_DIAS = 60;
+
 const NOMBRES = [
   "Lucía Fernández",
   "Martín Gómez",
