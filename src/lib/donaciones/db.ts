@@ -225,6 +225,16 @@ function ensureSchema() {
           agradecido_en  TIMESTAMPTZ NOT NULL DEFAULT now()
         )
       `;
+
+      // Agregada en dic. 2026: ajustes del panel que se cambian desde Configuración
+      // (por ahora, el hash de la contraseña). Clave → valor de texto.
+      await sql`
+        CREATE TABLE IF NOT EXISTS panel_config (
+          clave          TEXT        PRIMARY KEY,
+          valor          TEXT        NOT NULL,
+          actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+        )
+      `;
     })().catch((error) => {
       // Si falla, se reintenta en la próxima llamada en vez de quedar cacheado en error.
       schemaReady = null;
@@ -636,6 +646,28 @@ export async function marcarAgradecido(clave: string, agradecido: boolean) {
   } else {
     await sql`DELETE FROM donantes_agradecidos WHERE clave = ${clave}`;
   }
+}
+
+/* ── Ajustes del panel ────────────────────────────────────────────────────── */
+
+/** Un ajuste guardado desde Configuración, o `null` si nunca se cambió. */
+export async function leerAjustePanel(
+  clave: string
+): Promise<{ valor: string; actualizadoEn: string } | null> {
+  await ensureSchema();
+  const sql = client();
+  const [fila] = await sql`SELECT valor, actualizado_en FROM panel_config WHERE clave = ${clave}`;
+  if (!fila) return null;
+  return { valor: String(fila.valor), actualizadoEn: new Date(fila.actualizado_en).toISOString() };
+}
+
+export async function guardarAjustePanel(clave: string, valor: string) {
+  await ensureSchema();
+  const sql = client();
+  await sql`
+    INSERT INTO panel_config (clave, valor) VALUES (${clave}, ${valor})
+    ON CONFLICT (clave) DO UPDATE SET valor = EXCLUDED.valor, actualizado_en = now()
+  `;
 }
 
 /** Cierra el pool: lo usan los scripts de línea de comandos al terminar. */

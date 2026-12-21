@@ -5,8 +5,9 @@
  * el runtime de Node como en el middleware — así el mismo código valida la sesión
  * en los dos lados, sin librerías extra.
  *
- * Config por variables de entorno (ver `.env.local.example`):
- *   ADMIN_USER, ADMIN_PASSWORD, ADMIN_SESSION_SECRET
+ * Config por variables de entorno (ver `.env.local.example`): ADMIN_SESSION_SECRET.
+ * El usuario y la contraseña se validan en `password.ts`, que necesita Node y la
+ * base: este archivo lo importa el middleware y no puede depender de eso.
  */
 export const SESSION_COOKIE = "piel_panel";
 const SESSION_HOURS = 8;
@@ -48,17 +49,6 @@ function secret() {
     );
   }
   return value;
-}
-
-/** Valida usuario y contraseña contra las variables de entorno. */
-export function checkCredentials(user: string, password: string) {
-  const expectedUser = process.env.ADMIN_USER;
-  const expectedPassword = process.env.ADMIN_PASSWORD;
-  if (!expectedUser || !expectedPassword) return false;
-  // Se evalúan las dos comparaciones siempre, para no revelar cuál falló.
-  const okUser = safeEqual(user, expectedUser);
-  const okPassword = safeEqual(password, expectedPassword);
-  return okUser && okPassword;
 }
 
 /** Crea el valor de la cookie de sesión: `expiración.firma`. */

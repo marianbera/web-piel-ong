@@ -17,6 +17,23 @@ https://asociacion-piel.org.ar/panel
 
 Pide usuario y contraseña. La sesión dura **8 horas** y después hay que volver a entrar.
 
+### Cambiar la contraseña
+
+Desde **Configuración** (abajo en la barra lateral): se pide la contraseña actual y la
+nueva dos veces, de al menos 10 caracteres. La nueva se guarda cifrada (hash scrypt) en
+la base de datos, en la tabla `panel_config`, y desde ese momento **`ADMIN_PASSWORD`
+deja de valer**. El usuario sigue siendo `ADMIN_USER`.
+
+- Las sesiones que ya estaban abiertas en otras computadoras siguen hasta que vencen
+  (8 horas). Para cortarlas antes, cambiar `ADMIN_SESSION_SECRET`.
+- **Si alguien se olvida la contraseña nueva:** borrar la fila en la base y vuelve a
+  valer la de `ADMIN_PASSWORD`:
+  ```sql
+  DELETE FROM panel_config WHERE clave = 'admin_password';
+  ```
+- Si la base no responde, el login avisa y no deja entrar (no vuelve a la contraseña
+  vieja por su cuenta).
+
 ---
 
 ## ⚙️ Puesta en marcha (una sola vez)
