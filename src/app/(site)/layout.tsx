@@ -4,6 +4,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import WhatsAppFab from "@/components/layout/WhatsAppFab";
 import MetaPixel from "@/components/analytics/MetaPixel";
+import GoogleTagManager from "@/components/analytics/GoogleTagManager";
 import { buildSearchIndex } from "@/lib/search/searchIndex";
 import { siteName, siteTagline } from "@/lib/content/site";
 import "../globals.css";
@@ -72,6 +73,8 @@ export default function SiteLayout({
         <WhatsAppFab />
         {/* Meta Pixel: medición de la pauta. No bloquea el render (ver MetaPixel). */}
         <MetaPixel />
+        {/* Google Tag Manager de la pauta (ver GoogleTagManager). */}
+        <GoogleTagManager />
       </body>
     </html>
   );
